@@ -1,0 +1,54 @@
+{
+  "id": "ochotona-princeps",
+  "key": "pika",
+  "name": "アメリカナキウサギ",
+  "latin": "Ochotona princeps",
+  "kind": "wild",
+  "cite": "Young ほか 2014（四肢の骨）、Howell 1919（頭骨）",
+  "url": "https://doi.org/10.1111/joa.12220",
+  "swatch": "#a8845c",
+  "size": {"scale": 0.3, "trunk": 0.68, "body_depth": 0.39, "chest_width": 0.29, "loin_height": 1.1568, "tail": 0},
+  "limbs": {"build": "pika", "femur": 0.4477, "hindfoot": 0.25, "toe_spacing": 0.06, "claw": 1},
+  "head": {
+    "family": {"hare": 1, "domestic": 0},
+    "skull_mm": 43.5, "skull_width_mm": 21.5,
+    "sections": {
+      "hare": {
+        "x": [0.6, 0.684, 0.77, 0.858, 0.946, 1.026, 1.092, 1.145, 1.184, 1.22, 1.255, 1.291],
+        "top": [1.465, 1.501, 1.526, 1.538, 1.536, 1.526, 1.506, 1.469, 1.425, 1.375, 1.32, 1.264],
+        "bottom": [0.94, 0.94, 0.94, 0.94, 0.94, 0.94, 0.9464, 0.9822, 1.0066, 1.0181, 1.0386, 1.0782],
+        "half_width": [
+          [0.1464, 0.136, 0.132, 0.126, 0.102],
+          [0.165, 0.164, 0.172, 0.17, 0.128],
+          [0.205, 0.23, 0.242, 0.224, 0.166],
+          [0.213, 0.274, 0.282, 0.246, 0.184],
+          [0.214, 0.288, 0.284, 0.251, 0.188],
+          [0.202, 0.278, 0.27, 0.245, 0.184],
+          [0.19, 0.257, 0.251, 0.224, 0.17],
+          [0.176, 0.226, 0.224, 0.194, 0.148],
+          [0.166, 0.198, 0.194, 0.166, 0.122],
+          [0.144, 0.166, 0.162, 0.138, 0.098],
+          [0.125, 0.138, 0.134, 0.114, 0.08],
+          [0.098, 0.106, 0.106, 0.09, 0.062]
+        ]
+      }
+    }
+  },
+  "eye": {"scale": 0.78, "whole": 1, "round": 1, "iris_value": 0.14, "iris_gold": 0, "lash_length": 0, "brow_vibrissae": 2},
+  "ear": {"length": 0.21, "width": 0.165, "tip_round": 0, "disc": 1, "side": 1, "roll": 0, "carriage": 0, "tip_pigment": 0, "tip_start": 1, "front_contrast": 1, "flesh": 0.28, "rim": 1},
+  "whiskers": {"length": 2, "dark": 1},
+  "posture": {"crouch": 1},
+  "coat": {
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 22.5, "breast_tuft": 0, "tip_band": 1, "cheek_nap": 0.048, "face_plush_mm": 3.4, "plantar_brush": 0, "sole_tint": 0, "pigment": 0,
+    "special": [],
+    "brown_coat": {"back": [0.46, 0.43, 0.39], "flank": [0.5, 0.48, 0.45], "limb": [0.74, 0.68, 0.58], "cheek": [0.69, 0.61, 0.51], "muzzle": [0.7, 0.64, 0.55], "eye_ring": [0.63, 0.56, 0.47], "pale": 0.6, "limb_height": 0.55, "shoulder": [0.7, 0.61, 0.48], "shoulder_share": 1, "pale_from": 0.8, "winter_gray": 1, "winter_trunk": [0.91, 0.96, 1.1], "nose": [0.42, 0.42, 0.4], "nose_share": 1, "lip": [0.7, 0.68, 0.64], "lip_share": 1},
+    "coats": {
+      "winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},
+      "northern-summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},
+      "blue-winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-autumn": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},
+      "early-spring": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1}
+    }
+  }
+}

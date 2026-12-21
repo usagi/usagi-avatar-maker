@@ -1,0 +1,5 @@
+/.local/
+/app/target/
+/app/pkg/
+/dist/
+/node_modules/

@@ -1,0 +1,532 @@
+/* The photo reader keeps original framing and can show two prints side by side. */
+/* Album portraits filter by local identity and share the live camera for comparison. */
+/* A small dated print marks a first welcome inside the album. */
+/* The guide uses UNUIT segmented controls to compare the same pose. */
+/* A compact specimen index and an explicit browse/mix switch guide first edits. */
+/* Camera controls live outside the saved frame in the editor and studio. */
+/* The studio keeps the last print visible without covering the live camera. */
+/* The observation plate and editing shortcuts share the first screen. Only
+   the plate disappears when the live canvas is ready.
+   Marking controls share the shape tracks, with signed coverage for paired limbs.
+   The atelier (atelier.js): what sits on the rabbit, and the sheet beside it. Colours come
+   from transfer.css. The sheet is as tall as the rabbit on a wide screen and shows one part
+   at a time, so nothing below it moves when a part is opened.
+   The earlier prototype controls remain for development: open the page with ?dev. */
+body:not(.dev) #recipe,body:not(.dev) .stage>nav,body:not(.dev) #viewTools,body:not(.dev) article h2,body:not(.dev) #previewCoat,
+body:not(.dev) article section~section,body:not(.dev) #status.ready{display:none}
+body:not(.dev) article{grid-template-columns:1fr}
+/* Keep the submitted frame proportional until the GPU catches up with a resize. */
+body:not(.dev) article canvas{height:clamp(340px,calc(100vh - 190px),700px);border-radius:16px;object-fit:contain}
+body:not(.dev) .studio{grid-template-columns:minmax(0,1fr) minmax(320px,452px);gap:20px}
+body.dev #atelier,body:not([data-mode=make]) #atelier,body.dev :is(.at-tag,.at-views,.at-season,.at-sources,.at-hint),
+body:not([data-mode=make]) :is(.at-tag,.at-views,.at-season,.at-sources,.at-hint){display:none}
+
+/* Viewing controls. */
+.at-viewing{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:var(--un-surface,#1f322b)}
+body:not(.dev) article .at-viewing canvas{height:100%;border-radius:0}
+.at-viewing>button{position:absolute;top:16px;right:16px}
+html:has(.at-viewing[open]){overflow:hidden}
+.at-tag{display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.at-tag b{font:600 22px "Yu Mincho","Hiragino Mincho ProN",serif;letter-spacing:.06em}
+.at-tag b.unnamed{color:var(--muted);font-weight:400}
+.at-tag span{color:var(--muted);font-size:13px}
+.at-seg{display:flex;padding:3px;border-radius:22px;background:var(--un-surface,#1f322bd9);border:1px solid var(--un-boundary,#4d6455)}
+.at-seg button{display:flex;gap:5px;align-items:center;padding:4px 13px;border:0;border-radius:18px;background:none;color:var(--muted);font:inherit;font-size:13.5px}
+.at-seg button:hover{color:var(--ink)}
+.at-seg button[aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:600}
+.at-seg svg.i{width:15px;height:15px}
+.at-views button{padding:5px 9px;justify-content:center}
+@media(max-width:1160px){
+  .at-views{display:grid;grid-template-columns:repeat(5,auto);border-radius:17px}
+  #atelier .local-marks > .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.at-season{position:relative;display:flex;gap:10px;align-items:center}
+.at-season>span{font-size:13px;color:var(--muted)}
+.at-season>span:not(:empty){position:absolute;bottom:calc(100% + 4px);left:0;white-space:nowrap}
+@media(max-width:1250px){.at-hint{display:none}}
+.at-hint{margin:0;text-align:center;font-size:12.5px;color:var(--un-secondary,#9fb3a3);pointer-events:none}
+.at-sources{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.at-sources>button{display:flex;gap:6px;align-items:center;padding:4px 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px}
+.at-sources>button:hover{color:var(--ink)}
+.at-sources ul{margin:0;padding:10px 14px;list-style:none;border:1px solid var(--un-boundary,#4d6455);border-radius:12px;background:var(--un-surface,#1f322bf2);font-size:13px}
+.at-sources li{display:flex;gap:14px;justify-content:space-between}
+.at-sources a{color:var(--accent)}
+
+/* The sheet. */
+#atelier{align-self:start;display:flex;flex-direction:column;height:clamp(340px,calc(100vh - 190px),700px);padding:18px 22px;border:1px solid var(--un-boundary,#3d5648);border-radius:16px;background:var(--surface);font-size:15px;line-height:1.6}
+#atelier>header{display:flex;align-items:center;gap:4px}
+#atelier h2{margin:0 auto 0 0;font:600 22px "Yu Mincho","Hiragino Mincho ProN",serif;letter-spacing:.06em}
+#atelier .btn{white-space:nowrap;padding:8px 16px;border-radius:9px;border:1px solid var(--un-boundary,#6b826f);background:var(--raised);color:var(--ink);font:600 14.5px "Yu Gothic UI",system-ui,sans-serif;display:inline-flex;gap:7px;align-items:center}
+#atelier .btn.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+#atelier .btn.small{padding:5px 12px;font-size:13.5px}
+#atelier .btn.quiet{padding-left:8px;padding-right:8px;border-color:transparent;background:none;color:var(--muted);font-weight:400}
+#atelier header .redo{padding:5px;transform:scaleX(-1)}
+#atelier .said button{border:0;background:none;font:inherit;color:var(--ink);margin-left:8px;text-decoration:underline;text-underline-offset:3px;padding:0 4px}
+#atelier .pigment::before{content:"";display:inline-block;vertical-align:-2px;width:1em;height:1em;border-radius:50%;margin-right:4px;background:var(--pigment);border:1px solid var(--line)}
+body .at-tag .rebuilding{display:none}
+canvas[data-rebuilding]~.at-tag .rebuilding{display:block;font-size:12px}
+#atelier .stamp{margin:6px 0;border-block:1px solid var(--line);font-size:13px}
+#atelier .stamp summary{cursor:pointer;padding:8px 2px;font-weight:600}
+#atelier .stamp-tools{display:grid;grid-template-columns:minmax(146px,52%) 1fr;align-items:center;gap:8px;padding-bottom:8px}
+#atelier .stamp-map{position:relative;aspect-ratio:9/10;background:url(marking-guide.svg) center/contain no-repeat #f6e8d4;border-radius:50% 50% 14px 14px}
+#atelier .stamp-map button{position:absolute;transform:translate(-50%,-50%);width:19%;aspect-ratio:1;border-radius:50%;padding:0;border:1px dashed #483944;background:#e0c5a6;color:#46382f;font:18px system-ui}
+#atelier .stamp-map button[data-ink="0"]::before{content:"+"}
+#atelier .stamp-map button[data-ink="1"]{background:#fff;border-style:solid}
+#atelier .stamp-map button[data-ink="-1"]{background:#282431;border:1px solid #fff}
+#atelier .stamp-map .eye-pad::after{content:"";position:absolute;inset:24% 28%;background:radial-gradient(circle at 36% 30%,white 9%,transparent 14%),#292330;border-radius:55%;box-shadow:0 0 0 1px #efd3ae}
+#atelier .stamp-map .eye-pad[data-ink="0"]::before{content:none}
+#atelier .stamp-map button:is(:hover,:focus-visible){outline:2px solid #62389a;outline-offset:2px}
+#atelier .stamp-tools .chips button{padding:6px 8px}
+#atelier .said{min-height:26px;margin:2px 0 5px;color:var(--muted);font-size:13.5px}
+#atelier .said b{color:var(--accent);font-weight:400}
+#atelier .parts{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--un-boundary,#46604f);flex:none}
+#atelier .parts button{display:flex;gap:7px;align-items:center;justify-content:center;padding:8px 0 9px;border:0;border-bottom:2px solid transparent;border-radius:0;margin-bottom:-1px;background:none;color:var(--muted);font:inherit;font-size:14.5px}
+#atelier .parts button:hover{color:var(--ink)}
+#atelier .parts i{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:600 11px Georgia,serif;color:inherit}
+#atelier .parts button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+#atelier .parts button[aria-selected=true] i{background:var(--accent);border-color:var(--accent);color:var(--on)}
+#atelier .panel{flex:1;min-height:0;overflow-y:auto;padding:12px 2px 4px;margin:0 -2px;scrollbar-width:thin}
+#atelier .panel p{margin:0 0 9px;color:var(--muted);font-size:13.5px}
+#atelier .panel p.note{margin-top:6px;font-size:12.5px}
+#atelier .panel h3{margin:10px 0 5px;font:600 13.5px "Yu Gothic UI",system-ui,sans-serif;color:var(--muted)}
+#atelier .go{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--un-boundary,#36503f);flex:none}
+#atelier .go small{max-width:13em;color:var(--muted);font-size:12.5px;line-height:1.45}
+
+/* 1 Samples */
+#atelier .explore{display:flex;gap:4px;margin:0 0 12px}
+#atelier .explore button{flex:1;display:grid;place-items:center;gap:4px;padding:6px 0 8px;background:linear-gradient(transparent,var(--raised));color:var(--ink);border:none;border-bottom:1px solid var(--line);border-radius:50% 50% 10px 10px;font:600 13px system-ui}
+#atelier .explore .i{width:32px;height:32px;stroke-width:1.6}
+#atelier .explore button:is(:hover,:focus-visible){background:var(--raised);border-color:currentColor}
+#atelier .first-look{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-left:2px solid var(--accent);background:var(--raised);font-size:13px}
+#atelier .first-look button[hidden]{display:none}
+#atelier .first-look button:disabled{opacity:.55;cursor:wait}
+#atelier .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#atelier .card{padding:0 0 6px;border:1px solid var(--un-boundary,#4a6453);border-radius:10px;background:var(--un-surface,#28433880);overflow:hidden;text-align:center}
+#atelier .card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--raised)}
+#atelier .card .pick{position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit}
+#atelier .card img{display:block;width:100%;height:clamp(52px,6.8vh,66px);object-fit:contain;background:#555669}
+#atelier .card b{display:block;margin-top:5px;font-size:12.5px;line-height:1.3;white-space:nowrap}
+#atelier .card>small{display:block;height:18px;color:var(--muted);font-size:11.5px}
+#atelier .card .tick{position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on);display:none;place-items:center}
+#atelier .card.on .tick{display:grid}
+#atelier .card .tick svg{width:13px;height:13px;stroke-width:2.4}
+#atelier .pips{display:flex;gap:3px;align-items:center;justify-content:center;height:18px}
+#atelier .pips small{color:var(--un-secondary,#93a596);font-size:11px;margin:0 2px}
+#atelier .pips button{width:15px;height:11px;padding:0;border-radius:4px;border:1px solid var(--un-boundary,#58705f);background:var(--un-surface,#1d342c)}
+#atelier .pips button.on{background:var(--accent);border-color:var(--accent)}
+#atelier .mix{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0 8px}
+#atelier .legend{display:flex;gap:2px 14px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--muted)}
+#atelier .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+
+/* 2 Shape */
+#atelier .choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#atelier .choice button{display:flex;gap:10px;align-items:center;padding:7px 12px;border:1px solid var(--un-boundary,#4a6453);border-radius:10px;background:var(--un-surface,#28433880);color:inherit;font:inherit;font-size:14.5px}
+#atelier .choice button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--raised)}
+#atelier .choice svg{width:26px;height:34px;fill:none;stroke:var(--muted);stroke-width:1.6}
+#atelier .choice [aria-pressed=true] svg{stroke:var(--accent)}
+#atelier .slides{margin-top:16px}
+#atelier .slide{display:grid;grid-template-columns:6em 1fr 3.2em;gap:10px;align-items:center;margin:9px 0;font-size:14.5px}
+#atelier .slide output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+/* The mark on a track is the sample's own shape (100%). */
+#atelier .track{position:relative;display:flex}
+#atelier .track:not(.absolute)::before{content:"";position:absolute;left:var(--base);top:-1px;width:1px;height:calc(100% + 2px);background:var(--un-boundary,#6f8674);pointer-events:none}
+#atelier .track input{position:relative;flex:1;min-width:0;margin:0;accent-color:var(--accent)}
+#atelier .scale{display:flex;justify-content:space-between;margin:-4px 3.2em 10px 6em;padding:0 10px;font-size:11.5px;color:var(--un-secondary,#93a596)}
+
+/* 3 Coat. Keep room for the black/white direction beside coverage. */
+#atelier .local-marks .slide{grid-template-columns:5.4em minmax(0,1fr) 4.4em;gap:6px}
+#atelier .local-marks .chips{margin:7px 0}
+#atelier .local-marks .chips button{font-size:13px;padding:4px 10px}
+@media(max-width:460px){
+  #atelier .local-marks .chips{gap:4px}
+  #atelier .local-marks .chips button{padding:6px 7px}
+}
+#atelier .coat{margin:0 0 12px}
+#atelier .coat>span{display:block;font-size:14.5px;margin-bottom:5px}
+#atelier .coat small{margin-left:10px;color:var(--muted);font-size:12.5px}
+#atelier .swatches{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#atelier .swatches button{width:30px;height:30px;padding:0;border-radius:50%;border:1px solid #0006;box-shadow:inset 0 0 0 1px #fff2}
+#atelier .swatches .own{width:auto;padding:0 12px;border-radius:15px;border:1px solid var(--un-boundary,#58705f);background:var(--un-surface,#1d342c);box-shadow:none;color:inherit;font:inherit;font-size:13px}
+#atelier .swatches .more{position:relative;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px dashed var(--un-boundary,#7d937f);color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
+#atelier .swatches .more.on{border:1px solid #0006}
+#atelier .swatches .more.on span{visibility:hidden}
+#atelier .swatches .more input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#atelier .swatches :is(button[aria-pressed=true],.more.on){outline:2px solid var(--accent);outline-offset:2px}
+#atelier .swatches .more:has(:focus-visible){outline:3px solid var(--un-focus,#edb2ce);outline-offset:2px}
+#atelier .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#atelier .switch{display:flex;gap:10px;align-items:center;font-size:14.5px;cursor:pointer}
+#atelier .switch input{position:absolute;opacity:0;pointer-events:none}
+#atelier .switch i{position:relative;display:block;width:38px;height:22px;border-radius:11px;background:var(--un-surface,#1c3029);border:1px solid var(--un-boundary,#58705f)}
+#atelier .switch i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--muted)}
+#atelier .switch input:checked+i{background:var(--accent);border-color:var(--accent)}
+#atelier .switch input:checked+i::after{left:18px;background:var(--on)}
+#atelier .switch:has(:focus-visible) i{outline:3px solid var(--un-focus,#edb2ce);outline-offset:2px}
+#atelier .chips{display:flex;gap:6px;flex-wrap:wrap}
+#atelier .chips button{padding:4px 12px;border-radius:16px;border:1px solid var(--un-boundary,#58705f);background:var(--un-surface,#1d342c);color:inherit;font:inherit;font-size:13.5px}
+#atelier .chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+
+/* 4 Name */
+#atelier .field{margin:0 0 12px}
+#atelier .field label>span{display:block;font-size:13.5px;color:var(--muted);margin-bottom:3px}
+#atelier .field em{font-style:normal;font-size:12px;margin-left:8px;color:var(--un-secondary,#93a596)}
+#atelier .field input{width:100%;padding:7px 11px;border:1px solid var(--un-boundary,#58705f);border-radius:8px;background:var(--un-surface,#1d342c);color:inherit;font:inherit}
+#atelier .field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#atelier .field small{display:block;margin-top:3px;color:var(--muted);font-size:12.5px}
+
+@media(max-width:820px){
+  #atelier{margin-top:12px;height:auto;padding:16px}
+  #atelier .panel{overflow:visible}
+  body:not(.dev) article canvas{height:clamp(260px,46vh,440px)}
+  .at-hint,.at-sources{display:none}
+  .at-tag b{font-size:19px}
+  .at-views{width:fit-content}.at-seg button{padding:4px 9px}
+}
+/* Camera controls stay on the animal while the shooting panel replaces the editor. */
+#atelier:not(.shooting)>.shoot,#atelier.shooting>:not(.shoot){display:none}
+#atelier .shoot{overflow:auto;padding:3px}
+#atelier .shoot header,#atelier .shoot>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#atelier .shoot header,#atelier .shoot>div:not(.choice),#atelier .resolution{justify-content:space-between}
+#atelier .shoot input{accent-color:var(--un-primary,#eac585)}
+#atelier .shoot input[type=range]{width:100%;margin:15px 0 6px}
+#atelier .shoot label{display:flex;align-items:center;gap:8px}
+#atelier .backdrop{border-top:1px solid var(--un-boundary,#46604f);padding-top:12px;margin:14px 0 10px}
+#atelier .shoot input[type=color]{width:56px;height:32px;padding:2px;border:1px solid var(--un-boundary,#799384);border-radius:7px;background:none;cursor:pointer}
+#atelier .shoot input:disabled{opacity:.45;cursor:default}
+#atelier .resolution select{color:inherit;background:var(--un-surface,#192621);border:1px solid var(--un-boundary,#577463);padding:6px;border-radius:8px;font:inherit}
+/* Checkerboard and labels are DOM overlays, outside the saved pixels. */
+canvas.transparent-photo{background:repeating-conic-gradient(#42544d 0 25%,#30413a 0 50%) 0 0/28px 28px}
+.studio:has(.shooting) .at-hint{visibility:hidden}
+#atelier .shoot output{font-variant-numeric:tabular-nums}
+#atelier .shoot .main{width:100%;margin-top:24px}
+#atelier .shoot [aria-pressed=true]{border-color:var(--un-primary,#eac585);color:var(--un-primary,#eac585)}
+#atelier>header{flex-wrap:wrap}
+
+/* Local candidates use the same space as the active editing panel. */
+#atelier.comparing > .parts, #atelier.comparing > .panel:not(.saved), #atelier .saved[hidden]{display:none}
+#atelier .variations button{display:inline-flex;align-items:center;gap:6px}
+#atelier .variations .i{width:15px;height:15px}
+#atelier .save-actions{display:flex;gap:6px;flex-wrap:wrap}
+#atelier .save-actions .btn{padding:6px 9px}
+#atelier .save-actions [aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+#atelier .saved-look{display:grid;grid-template-columns:38% minmax(0,1fr);gap:10px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--un-boundary,#476253)}
+#atelier .saved-look img{width:100%;border-radius:12px}
+#atelier .saved-look b{font:600 15px "Yu Mincho",serif;color:var(--accent)}
+#atelier .saved-look small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);margin:2px 0 7px}
+#atelier .saved-look .chips{grid-column:1/-1}
+#atelier .saved-look .chips button{padding:4px 10px}
+#atelier .go{flex-wrap:wrap}
+@media(max-width:430px){
+  #atelier .go .btn{padding:6px;font-size:12px}
+  #atelier .saved-look{gap:8px}
+}
+/* Keep both choices in reach while scrolling through differences. */
+#atelier.paired > :not(.pair){display:none}
+#atelier .pair{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+#atelier .pair .chips button{flex:1;padding:9px}
+#atelier .pair p{font-size:13px;margin:0}
+#atelier .pair-diff{overflow:auto;flex:1;scrollbar-width:thin}
+#atelier .pair-diff div{display:grid;grid-template-columns:24% 38% 38%;align-items:stretch;border-top:1px solid var(--un-boundary);font-size:13px}
+#atelier .pair-diff div>*{padding:8px 4px;overflow-wrap:anywhere}
+#atelier .pair-diff small{font-size:12px}
+#atelier .pair-diff i{display:inline-block;width:1em;height:1em;margin-right:4px;border-radius:50%;vertical-align:middle;border:1px solid currentColor}
+#atelier .pair-diff[data-active=A] span:first-of-type,#atelier .pair-diff[data-active=B] span:last-child{background:color-mix(in srgb,currentColor 9%,transparent);font-weight:600}
+#atelier .saved-look button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+@media(max-width:800px){#atelier .pair-diff{flex:auto;max-height:32vh}}
+#atelier .pair [hidden]{display:none}
+#atelier .pair .chips button{padding:8px 3px;white-space:nowrap}
+#atelier .part-builder{overflow:auto;flex:1;scrollbar-width:thin}
+#atelier .part-pick{display:grid;grid-template-columns:36% 1fr 1fr;align-items:center;gap:6px;margin:5px 0;font-size:14px}
+#atelier .part-pick button{border:1px solid var(--un-boundary);background:transparent;color:inherit;border-radius:9px;padding:6px;font:inherit}
+#atelier .part-pick button[aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:700}
+#atelier .part-pick i{display:inline-block;vertical-align:middle;width:1em;height:1em;margin-right:6px;border-radius:50%;border:1px solid currentColor}
+#atelier .pair-actions{display:flex;gap:6px;flex-wrap:wrap}
+#atelier .pair-actions .btn{flex:auto;justify-content:center}
+@media(max-width:800px){#atelier .part-builder{flex:auto;max-height:36vh}}
+#atelier .part-pick button{min-width:0}
+#atelier .part-pick small{display:block;overflow-wrap:anywhere;line-height:1.35;font-size:11px}
+#atelier .chips[hidden]{display:none}
+
+/* A field-guide plate with real stage transitions. The orbit signals work,
+   not estimated time. Its transform is independent of the WebGPU canvas. */
+.welcome{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center;color:#fff5df;background:radial-gradient(ellipse at 50% 35%,#52536c,#302f4c 66%,#222339);border-radius:16px;isolation:isolate;overflow:hidden}
+.welcome::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#fff6 0.65px,transparent 1px);background-size:21px 21px;opacity:.32;mask-image:linear-gradient(115deg,black,transparent 42%,transparent 62%,black);z-index:-1}
+.welcome .plate{height:min(40%,240px);aspect-ratio:1;position:relative;display:grid;place-items:center;margin-bottom:8px;border:1px solid #ffefc959;border-radius:50%}
+.plate small{position:absolute;left:50%;bottom:calc(100% + 20px);transform:translateX(-50%);white-space:nowrap;color:#fcd6a4;letter-spacing:.23em;font-size:12px}
+.plate img{position:absolute;width:92%;height:92%;border-radius:50%;object-fit:cover;object-position:59% 50%}
+.plate::before{content:"";position:absolute;inset:-18px;border-radius:50%;background:repeating-conic-gradient(#ffe1be85 0 .45deg,transparent .45deg 6deg);mask:radial-gradient(closest-side,transparent 95%,black 96%)}
+.plate .orbit{position:absolute;inset:-7px;border:2px solid transparent;border-top-color:#ffd6a6;border-radius:50%;animation:observe 2.8s linear infinite}
+.plate .orbit::after{content:"";position:absolute;top:14.64%;right:14.64%;width:10px;height:10px;transform:translate(50%,-50%);border-radius:50%;background:#ffdaa0;box-shadow:0 0 14px #ffc383}
+.plate span{position:absolute;right:4%;bottom:6%;padding:5px 10px;border-radius:18px;background:#ffdda9;color:#322743;font:600 13px ui-monospace,monospace}
+.specimen b{font:600 clamp(18px,2vw,26px) "Yu Mincho",serif;letter-spacing:.12em}
+.specimen i{display:block;margin-top:4px;color:#efcfb4;font:italic 17px Georgia,serif}
+.field-note{font-size:14px;color:#f5f0ff}
+.welcome .progress{display:flex;gap:10px;margin-top:6px}
+/* A bound leaves two long hind prints beyond the staggered front pair.
+   Filled tracks count stages. Only the next one pulses while work continues. */
+.welcome .progress span{width:34px;height:22px;color:#ffffff50;background:
+ radial-gradient(ellipse 7px 3px at 26px 5px,currentColor 83%,transparent),
+ radial-gradient(ellipse 7px 3px at 25px 17px,currentColor 83%,transparent),
+ radial-gradient(ellipse 4px 3px at 13px 9px,currentColor 80%,transparent),
+ radial-gradient(ellipse 4px 3px at 5px 13px,currentColor 80%,transparent)}
+.welcome .progress .complete{color:#ffcc97}
+@media(prefers-reduced-motion:no-preference){
+ .progress .complete+span:not(.complete){color:#ffe3c4;animation:bound 1.1s ease-in-out infinite alternate}
+ @keyframes bound{from{opacity:.35;transform:translateY(2px)}to{opacity:1;transform:translateY(-2px)}}
+}
+.welcome strong{font:500 13px system-ui;color:#e8e5f5}
+body:not(.dev):has(.welcome) #status{display:none}
+body:has(.welcome) :is(.at-season,.at-views,.at-sources,.at-hint,.at-tag){visibility:hidden}
+@keyframes observe{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.plate .orbit{animation:none}}
+@media(max-width:820px),(max-height:630px){.welcome{gap:7px}.plate small{display:none}.field-note{font-size:12px}.welcome .progress{margin-top:2px}.welcome .plate{height:min(35%,130px)}}
+
+body:has(.welcome) [inert]{opacity:.55}
+@media(max-width:820px),(max-height:630px){
+ .plate::before{display:none}
+ .plate span::before{content:"見本 "}
+ .plate span{right:-24px;font-size:10px;padding:3px 6px}
+}
+
+#atelier .studio-guide,#atelier .last-shot b{overflow-wrap:anywhere}
+#atelier .draft-state,#atelier .capture-state{font-size:13px;color:var(--muted)}
+#atelier .capture-state:empty{display:none}
+#atelier .shoot .playback{gap:5px}
+#atelier .playback .btn{padding:6px 9px;font-variant-numeric:tabular-nums}
+#atelier .playback output{font-size:13px;margin-left:auto}
+#atelier .last-shot:not([hidden]){display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;padding:8px 10px;border:1px solid var(--un-boundary,var(--line));border-radius:12px}
+#atelier .last-shot img{width:84px;height:64px;object-fit:contain;border-radius:7px;background:var(--raised)}
+#atelier .last-shot b,#atelier .last-shot small{display:block;font-size:13px}
+#atelier .last-shot small{color:var(--muted);margin-top:4px}
+#atelier .last-shot u{margin-left:auto;flex:none;font-size:13px}
+
+/* Photographs lead the album. Keep the live stage and camera available. */
+#atelier:has(>.album:not([hidden]))>:not(.album),#atelier .album[hidden]{display:none}
+#atelier .album{overflow:auto;padding:3px;scrollbar-width:thin}
+#atelier .album header,#atelier .portraits article>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#atelier .album header{justify-content:space-between;margin-bottom:15px}
+#atelier .album .note{font-size:13px;margin:9px 0;overflow-wrap:anywhere}
+#atelier .portraits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr));gap:20px 12px}
+#atelier .portraits article{display:block;min-width:0;overflow-wrap:anywhere}
+#atelier .portraits img{display:block;width:100%;aspect-ratio:380/236;border-radius:14px;background:#858392;margin-bottom:6px}
+#atelier .portraits b{color:var(--accent);margin-right:6px}
+#atelier .portraits small{color:var(--muted);font-size:12px}
+#atelier .portraits article>small{display:block;margin:2px 0 7px}
+#atelier .portraits .btn{padding:5px 7px;font-size:12px}
+#atelier .portraits .quiet{margin-left:auto}
+#atelier .shoot .btn.main+button{margin-top:8px}
+
+#atelier>header h2{font-size:18px}
+#atelier>header .btn.small{padding-inline:5px;font-size:12.5px}
+#atelier>header .history-actions{display:flex;align-items:center}
+#atelier .album .btn.main{width:100%;justify-content:center}
+#atelier .album article b{font:600 17px "Yu Mincho",serif}
+#atelier .album article img{margin-bottom:10px}
+#atelier .album article>small{margin:5px 0 10px}
+
+#atelier .pair-frame{display:flex;align-items:center;gap:6px;font-size:13px}
+
+/* Fixed control rows keep ears and feet clear even on a square stage.
+   Keep both rows in place across playback, pause and changes of rabbit. */
+body:not(.dev)[data-mode=make] .stage article>section:first-child{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:64px auto 36px;gap:7px 0;align-items:center
+}
+body:not(.dev)[data-mode=make] .stage article>section:first-child>canvas:not([aria-hidden]){
+  grid-area:2/1/3/-1;min-width:0;height:clamp(310px,calc(100vh - 268px),660px)
+}
+body[data-mode=make] .stage .at-tag{grid-area:1/1;max-width:100%;min-width:0;padding:0 6px}
+.at-tag b,.at-tag span,.at-tag small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+canvas[data-rebuilding]~.at-tag span{display:none!important}
+@media(min-width:821px) and (max-width:910px){
+  .at-season{gap:4px}
+  .at-season .at-seg button{padding-inline:6px}
+}
+body[data-mode=make] .stage .at-views{grid-area:1/2;justify-self:end;margin:0}
+body[data-mode=make] .stage .at-season{grid-area:3/1/4/-1;justify-self:start}
+.at-sources{grid-area:3/2;justify-self:end}
+.at-sources ul{position:absolute;bottom:42px;right:0;z-index:2}
+.at-hint{grid-area:3/1/4/-1;justify-self:center}
+@media(max-width:820px){
+  body:not(.dev)[data-mode=make] .stage article>section:first-child>canvas:not([aria-hidden]){height:clamp(240px,40vh,420px)}
+  body[data-mode=make] .stage .at-tag{padding:0}
+}
+
+#atelier .sample-mode{display:flex;align-items:center;gap:3px;background:var(--raised);padding:3px;border-radius:24px}
+#atelier .sample-mode button{flex:1;border:0;border-radius:20px;padding:5px;background:transparent;color:var(--ink);font:600 13px system-ui}
+#atelier .sample-mode [aria-pressed=true]{background:var(--accent);color:var(--on)}
+#atelier p.browse-note{margin:6px 0 9px;font-size:12.5px}
+#atelier .said .next-step{border:0;border-radius:18px;padding:3px 11px;background:var(--accent);color:var(--on);text-decoration:none;font:600 13px system-ui}
+#atelier .plate-no{position:absolute;left:6px;top:5px;font:italic 12px Georgia,serif;color:#fff}
+#atelier .pick:hover img,#atelier .pick:focus-visible img{background:#64657c}
+#atelier .card .pick:hover b{color:var(--accent)}
+#atelier .card .pips[hidden],#atelier .card>small[hidden],#atelier .mix[hidden],#atelier .legend[hidden]{display:none}
+@media(max-width:820px) and (min-height:560px){
+ body:not(.dev)[data-mode=make] .stage{position:sticky;top:-71px;background:var(--paper,var(--surface));z-index:4}
+ body:not(.dev)[data-mode=make] .stage article>section:first-child>canvas:not([aria-hidden]){height:clamp(196px,32vh,330px)}
+ #atelier .card img{height:74px}
+ #atelier{scroll-margin-top:calc(32vh + 60px)}
+ #atelier :is(button,input,select,summary){scroll-margin-top:calc(32vh + 60px)}
+}
+
+.welcome .specimen{max-width:94%}
+.welcome .specimen i{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+
+/* Field notes share the stage and leave the editor mounted underneath. */
+#atelier .sample-mode .guide-open{background:var(--surface);box-shadow:inset 0 0 0 1px var(--accent);color:var(--ink)}
+#atelier:has(>.guide:not([hidden]))>:not(.guide),#atelier .guide[hidden],#atelier .guide button[hidden]{display:none}
+#atelier .guide{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.guide header,.guide-strip,.guide-heading,.guide-find div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.guide header h2,.guide-heading h3,.guide p{margin:0}
+.guide-strip .guide-thumb{min-width:0;flex:1;padding:2px;background:none;border:0;border-radius:50%;cursor:pointer}
+.guide-thumb img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%}
+.guide-thumb[aria-pressed=true],.guide-thumb:hover{outline:2px solid var(--accent)}
+.guide-heading{text-align:center;margin:6px 0 18px}
+.guide-heading h3{font:700 clamp(18px,1.6vw,23px)/1.6 serif}
+.guide-heading em{color:var(--muted);font:italic 15px Georgia,serif}
+.guide-heading small,.guide-leaf a,.guide-hint{color:var(--muted);font-size:12px}
+.guide-heading button{font-size:0;cursor:pointer;flex:none;width:32px;height:40px;border-radius:40px;background:var(--raised);color:var(--ink);border:none}
+.guide-heading button:before{content:"";display:inline-block;width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:4px}
+.guide-heading .guide-prev:before{transform:rotate(-135deg);margin:0 0 0 4px}
+.guide-leaf{overflow:auto;min-height:0;line-height:1.75}
+.guide-notes>p{margin:5px 0 12px}
+.guide-find{background:var(--raised);border-radius:16px;padding:12px 14px;font-size:14px}
+.guide-find div{justify-content:start;flex-wrap:wrap;margin-top:10px}
+#atelier .guide-find button{padding:5px 8px;font-size:13px}
+#atelier .guide-find [aria-pressed=true]{background:var(--accent);color:var(--on)}
+.guide-leaf a{display:inline-block;margin:8px 0}
+.guide-hint{text-align:center;margin-top:auto}
+#atelier .guide .main{justify-content:center}
+@media(max-width:820px){#atelier .guide,.guide-leaf{overflow:visible}}
+
+/* UNUIT 0.1.0-alpha.1 · web/controls.css (segmented controls excerpt)
+MIT License
+
+Copyright (c) 2026 usagi / USAGI.NETWORK
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+/* Adapt the common control inside the atelier. Its global button defaults
+   are unlayered, so the selected state must be local and unlayered too. */
+.guide-fit .un-segmented{
+  display:inline-flex;max-inline-size:100%;border:1px solid var(--line);border-radius:18px
+}
+.guide-fit .un-segmented>button{
+  flex:1 1 auto;min-inline-size:0;min-block-size:36px;padding:.35em .75em;
+  border:0;border-radius:0;font:inherit;overflow-wrap:anywhere;cursor:pointer;
+  color:var(--ink);background:var(--raised)
+}
+.guide-fit .un-segmented>button:first-child{border-start-start-radius:inherit;border-end-start-radius:inherit}
+.guide-fit .un-segmented>button:last-child{border-start-end-radius:inherit;border-end-end-radius:inherit}
+.guide-fit .un-segmented>button+button{border-inline-start:1px solid var(--line)}
+.guide-fit .un-segmented>button:hover{background:color-mix(in srgb,var(--ink) 15%,var(--surface))}
+.guide-fit .un-segmented>button[aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:700}
+.guide-fit .un-segmented>button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;z-index:1}
+@media(forced-colors:active){.guide-fit button[aria-pressed=true]{text-decoration:underline}}
+.guide-actions,.guide-row{display:flex;align-items:stretch;gap:6px}
+.guide-actions .main,.guide-choice{flex:1}
+.guide-fit{display:grid;gap:8px;font-size:14px;padding:2px}
+.guide-fit small{color:var(--muted)}
+.guide-choice{display:flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:12px;padding:9px;background:var(--raised);color:var(--ink);font:inherit;cursor:pointer}
+.guide-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.guide-choice .guide-mark{border:1px solid var(--line);width:19px;height:19px;border-radius:50%;color:var(--ink);font:15px/19px system-ui}
+.guide-choice small{margin-left:auto}
+.guide-choice:hover{border-color:var(--accent)}
+.guide-row .btn:disabled{opacity:.45}
+.guide-fit p{line-height:1.55}
+.guide-fit .un-segmented{width:100%;box-sizing:border-box}
+.guide-actions button:disabled{opacity:.5}
+
+/* Leave both the comparison switch and adoption action within reach. */
+.guide-fit .guide-choice{padding:6px 9px}
+.guide-fit{gap:6px}
+.guide-fit .un-segmented{position:sticky;top:0;z-index:1;background:var(--surface)}
+.guide-fit .guide-row{min-height:36px}
+
+#atelier .invitations{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+#atelier .invitations .btn{overflow-wrap:anywhere;max-width:100%;white-space:normal}
+#atelier .invitations [hidden]{display:none}
+#atelier .album>.field{display:block;font-size:13px}
+#atelier .album>.field input{margin-top:4px}
+#atelier .welcome-print:not(:empty){margin-bottom:16px}
+#atelier .portraits .homecoming{grid-column:1/-1;position:relative;padding:8px 8px 12px;border-radius:19px;
+ background:color-mix(in srgb,var(--accent) 7%,transparent);border:1px solid var(--un-boundary)}
+#atelier .homecoming .keepsake{position:absolute;top:16px;left:16px;font-size:12px;letter-spacing:.1em;
+ background:var(--accent);color:var(--on);border-radius:16px;padding:5px 12px;display:flex;align-items:center;gap:8px}
+#atelier .keepsake::before{content:"";width:12px;height:12px;border-radius:50%;box-shadow:inset 4px -2px currentColor;transform:rotate(-20deg)}
+#atelier .album .homecoming b{font-size:21px;letter-spacing:.07em}
+@media(prefers-reduced-motion:no-preference){
+ #atelier .homecoming .keepsake{animation:welcome-print .48s ease-out}
+}
+@keyframes welcome-print{from{opacity:0;transform:translateY(5px)}}
+
+#atelier .album:has(.album-reader:not([hidden]))>:not(.album-reader),
+#atelier .album [hidden]{display:none}
+#atelier .album-picker{display:flex;gap:6px;overflow:auto;padding:5px 1px;scrollbar-width:thin}
+#atelier .album-picker button{display:flex;align-items:center;gap:6px;flex:none;max-width:80%;overflow-wrap:anywhere;
+ background:transparent;color:inherit;border:1px solid var(--un-boundary);border-radius:22px;padding:5px 11px;font:inherit;font-size:13px}
+#atelier .album-picker img{width:31px;height:31px;object-fit:cover;border-radius:50%}
+#atelier .album-picker [aria-pressed=true]{background:var(--accent);color:var(--on)}
+#atelier .album-story,#atelier .album-save{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow-wrap:anywhere}
+#atelier .album-story{margin:6px 0 12px}
+#atelier .album .album-save .main{width:auto;flex:auto}
+#atelier .album-target{display:block;margin:4px 0;color:var(--muted);overflow-wrap:anywhere}
+#atelier .album-reader h2{overflow-wrap:anywhere;margin-bottom:14px}
+#atelier .album summary{font-size:12px;cursor:pointer;color:var(--muted);margin-top:6px}
+#atelier .album select{max-width:100%;font:inherit;font-size:13px}
+
+#atelier .album-memories{display:flex;gap:10px}
+#atelier .album-memories figure{margin:0;min-width:0;flex:1}
+#atelier .album-memories img{display:block;width:100%;border-radius:12px}
+#atelier .album-memories figcaption{font-size:12px;overflow-wrap:anywhere;margin-top:5px}
+#atelier .album-picker:empty,#atelier .album-story:empty{display:none}
+
+#atelier .album-tools,#atelier .album-pages,#atelier .album-pick,#atelier .album-viewer footer{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+#atelier .album-tools input,#atelier .album-tools select{font:inherit;color:inherit;background:var(--surface);
+ border:1px solid var(--un-boundary);padding:6px 9px;border-radius:12px;min-width:0}
+#atelier .album-tools input{flex:1}
+#atelier .album-tools select{margin-left:auto}
+#atelier .album-pages:not(:empty){margin-top:14px}
+#atelier .album-pick{position:sticky;top:0;z-index:2;padding:6px 8px;margin-bottom:10px;border-radius:12px;
+ background:var(--surface);box-shadow:0 0 0 1px var(--accent)}
+#atelier .album-pick span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#atelier .album-pick img{width:52px;border-radius:8px}
+#atelier .open-photo{display:block;border:0;background:none;width:100%;padding:0;cursor:zoom-in}
+#atelier .album .pick-photo{display:block;margin-bottom:5px}
+#atelier .pick-photo[aria-pressed=true]{background:var(--accent);color:var(--on)}
+#atelier .album-viewer{width:min(92vw,490px);max-height:90dvh;margin:auto;padding:17px;border-radius:20px;
+ background:var(--surface);color:inherit;border:1px solid var(--un-boundary)}
+#atelier .album-viewer::backdrop{background:rgb(12 12 30 / .66)}
+#atelier .album-viewer:has(figure+figure){width:min(94vw,930px)}
+#atelier .album-frames{display:flex;gap:14px}
+#atelier .album-frames figure{margin:0;flex:1;min-width:0}
+#atelier .album-frames img{display:block;width:100%;max-height:56dvh;object-fit:contain;border-radius:13px}
+#atelier .album-frames figcaption{font-size:13px;overflow-wrap:anywhere;margin-top:6px}
+#atelier .album-frames b{margin-right:10px}
+#atelier .album-viewer footer{margin-top:16px}
+@media(max-width:620px){
+ #atelier .album-frames{flex-direction:column}
+ #atelier .album-frames:has(figure+figure) img{max-height:26dvh}
+ #atelier .album-pick{top:0}
+}
+
+#atelier .draft-warning{font-size:13px;border-left:3px solid var(--accent);padding-left:9px;margin:5px 0}
+#atelier .draft-warning span{display:block;margin-bottom:5px}
+#atelier .draft-warning button{margin-right:6px}
+#atelier .draft-warning[hidden],#atelier .draft-warning button[hidden]{display:none}

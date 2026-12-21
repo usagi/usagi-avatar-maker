@@ -1,0 +1,44 @@
+name: Pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'usagi/usagi-avatar-maker'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: cargo install wasm-pack --version 0.15.0 --locked
+      - run: cargo test --release --locked --manifest-path app/Cargo.toml
+      - run: node --test app/*.test.mjs
+      - run: node app/build-site.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check the Pages domain before deploying
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" |
+            jq -e '.build_type == "workflow" and .cname == "usagi-avatar-maker.usagi.network"'
+      - id: deployment
+        uses: actions/deploy-pages@v4

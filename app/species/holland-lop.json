@@ -1,0 +1,55 @@
+{
+  "id": "holland-lop",
+  "key": "lop",
+  "name": "ホーランドロップ",
+  "latin": "Oryctolagus cuniculus",
+  "kind": "breed",
+  "cite": "HLRSC 審査の手引き",
+  "url": "https://www.hlrsc.org/articles1/judging-holland-lops",
+  "swatch": "#c98f5a",
+  "size": {"scale": 0.84, "trunk": 0.7, "body_depth": 0.38, "chest_width": 0.272, "loin_height": 1.1568, "tail": 0.09},
+  "limbs": {"build": "rabbit", "femur": 0.4513889, "hindfoot": 0.26, "toe_spacing": 0.06, "claw": 1},
+  "head": {
+    "family": {"hare": 0, "domestic": 1},
+    "skull_mm": 80, "skull_width_mm": 56,
+    "lip_detail": 1,
+    "sections": {
+      "domestic": {
+        "x": [0.603, 0.658, 0.717, 0.776, 0.831, 0.882, 0.929, 0.971, 1.009, 1.043, 1.072, 1.098],
+        "top": [1.384, 1.41, 1.43, 1.438, 1.436, 1.424, 1.398, 1.37, 1.342, 1.304, 1.266, 1.224],
+        "bottom": [0.94, 0.94, 0.94, 0.94, 0.94, 0.94, 0.946, 0.955, 0.966, 0.972, 0.98, 0.993],
+        "half_width": [
+          [0.16, 0.158, 0.144, 0.13, 0.104],
+          [0.166, 0.17, 0.168, 0.156, 0.122],
+          [0.165, 0.19, 0.19, 0.172, 0.144],
+          [0.154, 0.214, 0.209, 0.176, 0.154],
+          [0.153, 0.229, 0.218, 0.182, 0.164],
+          [0.157, 0.232, 0.221, 0.178, 0.166],
+          [0.153, 0.231, 0.22, 0.172, 0.158],
+          [0.151, 0.227, 0.216, 0.165, 0.132],
+          [0.152, 0.215, 0.209, 0.159, 0.108],
+          [0.137, 0.196, 0.194, 0.146, 0.096],
+          [0.12, 0.172, 0.174, 0.133, 0.084],
+          [0.1, 0.143, 0.149, 0.129, 0.077]
+        ]
+      }
+    }
+  },
+  "eye": {"scale": 1, "whole": 1, "round": 0.5, "iris_value": 0.27, "iris_gold": 0, "lash_length": 0.025, "brow_vibrissae": 0},
+  "ear": {"length": 0.53, "width": 0.116, "tip_round": 1, "disc": 0, "side": 0, "roll": 0, "carriage": 1, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.45, "rim": 0},
+  "whiskers": {"length": 1, "dark": 0},
+  "posture": {"crouch": 0.85},
+  "coat": {
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 18, "breast_tuft": 0.4, "tip_band": 0, "cheek_nap": 0.043, "face_plush_mm": 4.8, "plantar_brush": 0, "sole_tint": 0, "pigment": 0,
+    "special": [],
+    "brown_coat": {"back": [0.42, 0.34, 0.27], "flank": [0.42, 0.39, 0.36], "limb": [0.59, 0.49, 0.39], "cheek": [0.44, 0.4, 0.36], "muzzle": [0.57, 0.41, 0.26], "eye_ring": [0.94, 0.88, 0.8], "pale": 1, "limb_height": 1, "shoulder": [0.42, 0.39, 0.36], "shoulder_share": 0, "pale_from": 0.15, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.57, 0.41, 0.26], "nose_share": 0, "lip": [0.57, 0.41, 0.26], "lip_share": 0},
+    "coats": {
+      "winter": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "summer": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "northern-summer": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "blue-winter": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-autumn": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-spring": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0}
+    }
+  }
+}

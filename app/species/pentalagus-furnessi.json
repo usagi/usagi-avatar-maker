@@ -1,0 +1,54 @@
+{
+  "id": "pentalagus-furnessi",
+  "key": "amami",
+  "name": "アマミノクロウサギ",
+  "latin": "Pentalagus furnessi",
+  "kind": "wild",
+  "cite": "Lagomorphs pp. 104–105",
+  "url": "https://www.press.jhu.edu/books/title/10847/lagomorphs",
+  "swatch": "#7b6455",
+  "size": {"scale": 0.98, "trunk": 0.86, "body_depth": 0.32, "chest_width": 0.24, "loin_height": 1.1568, "tail": 0.071428575},
+  "limbs": {"build": "amami", "femur": 0.46938777, "hindfoot": 0.21938775, "toe_spacing": 0.06, "claw": 1.5},
+  "head": {
+    "family": {"hare": 1, "domestic": 0},
+    "skull_mm": 81, "skull_width_mm": 56,
+    "sections": {
+      "hare": {
+        "x": [0.6, 0.646, 0.692, 0.738, 0.784, 0.83, 0.876, 0.916, 0.954, 0.99, 1.025, 1.058],
+        "top": [1.417, 1.435, 1.438, 1.437, 1.43, 1.407, 1.38, 1.356, 1.328, 1.294, 1.254, 1.21],
+        "bottom": [0.94, 0.94, 0.94, 0.94, 0.94, 0.94, 0.945, 0.965, 0.98, 0.992, 1.005, 1.028],
+        "half_width": [
+          [0.122, 0.111, 0.105, 0.103, 0.083],
+          [0.118, 0.11, 0.118, 0.125, 0.085],
+          [0.11, 0.114, 0.144, 0.144, 0.09],
+          [0.097, 0.137, 0.162, 0.158, 0.098],
+          [0.095, 0.155, 0.178, 0.182, 0.13],
+          [0.093, 0.157, 0.178, 0.182, 0.142],
+          [0.09, 0.151, 0.164, 0.163, 0.138],
+          [0.096, 0.137, 0.144, 0.136, 0.118],
+          [0.098, 0.121, 0.124, 0.11, 0.086],
+          [0.091, 0.106, 0.111, 0.096, 0.07],
+          [0.082, 0.091, 0.093, 0.082, 0.056],
+          [0.068, 0.076, 0.076, 0.068, 0.044]
+        ]
+      }
+    }
+  },
+  "eye": {"scale": 0.84, "whole": 1, "round": 0.9, "iris_value": 0.13, "iris_gold": 0, "lash_length": 0.025, "brow_vibrissae": 0},
+  "ear": {"length": 0.22959183, "width": 0.088, "tip_round": 0.75, "disc": 0, "side": 0, "roll": 0.25, "carriage": 0, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.92, "rim": 0},
+  "whiskers": {"length": 1, "dark": 0.8},
+  "posture": {"crouch": 0.86},
+  "coat": {
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 18.62, "breast_tuft": 0.35, "tip_band": 0, "cheek_nap": 0.043, "face_plush_mm": 3.2, "plantar_brush": 0, "sole_tint": 0, "pigment": 1,
+    "special": [],
+    "brown_coat": {"back": [0.42, 0.34, 0.27], "flank": [0.42, 0.39, 0.36], "limb": [0.59, 0.49, 0.39], "cheek": [0.44, 0.4, 0.36], "muzzle": [0.57, 0.41, 0.26], "eye_ring": [0.94, 0.88, 0.8], "pale": 1, "limb_height": 1, "shoulder": [0.42, 0.39, 0.36], "shoulder_share": 0, "pale_from": 0.15, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.57, 0.41, 0.26], "nose_share": 0, "lip": [0.57, 0.41, 0.26], "lip_share": 0},
+    "coats": {
+      "winter": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "summer": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "northern-summer": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "blue-winter": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-autumn": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-spring": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0}
+    }
+  }
+}

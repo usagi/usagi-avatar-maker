@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 200">
+  <!-- Front view for the eight paired marking controls. -->
+  <g stroke="#715a4c" stroke-width="1.7" fill="#dbc2a1" stroke-linejoin="round">
+    <path d="M55 97Q13 111 14 158Q11 181 34 180L146 180Q169 181 166 158Q167 111 125 97"/>
+    <path d="M64 65C8 0 55 -24 80 64M116 65C172 0 125 -24 100 64"/>
+    <path d="M67 58Q46 32 49 18Q62 26 74 57M113 58Q134 32 131 18Q118 26 106 57" fill="#ca907d" stroke="none"/>
+    <path d="M43 153Q41 180 56 184H124Q139 180 137 153L124 104H56Z"/>
+    <path d="M55 111Q90 175 125 111" fill="#fff2db" stroke="none"/>
+    <path d="M38 93C42 73 59 51 90 51S138 73 142 93C150 135 30 135 38 93Z"/>
+    <path d="M65 111Q67 94 90 97Q113 94 115 111Q90 127 65 111" fill="#fff2db" stroke="none"/>
+    <path d="M85 101L90 105L95 101ZM90 105Q89 112 81 110M90 105Q91 112 99 110" fill="none"/>
+    <path d="M56 143L57 175Q47 194 72 194Q88 194 86 179L84 155M124 143L123 175Q133 194 108 194Q92 194 94 179L96 155"/>
+  </g>
+</svg>

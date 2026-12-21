@@ -1,0 +1,26 @@
+{
+  "format": "usagi.avatar",
+  "version": 1,
+  "name": "3：1：2 の作例",
+  "author": "",
+  "contact": "",
+  "day": 20793,
+  "recipe": {
+    "schema": 9,
+    "generator": "hare-study-1",
+    "bases": [
+      {"id": "lepus-timidus", "version": 1, "weight": 3},
+      {"id": "french-angora", "version": 1, "weight": 1},
+      {"id": "pentalagus-furnessi", "version": 1, "weight": 2}
+    ],
+    "coat": "summer",
+    "earWidthPercent": 100,
+    "earShape": "tapered",
+    "eyeSizePercent": 100,
+    "muzzleLengthPercent": 100,
+    "cheekWidthPercent": 100,
+    "palette": {"summer": "#ff88bb", "winter": "#000000"},
+    "generation": null,
+    "pattern": {"version": 1, "enabled": false, "seed": null}
+  }
+}

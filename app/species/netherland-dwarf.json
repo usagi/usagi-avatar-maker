@@ -1,0 +1,55 @@
+{
+  "id": "netherland-dwarf",
+  "key": "dwarf",
+  "name": "ネザーランドドワーフ",
+  "latin": "Oryctolagus cuniculus",
+  "kind": "breed",
+  "cite": "RCNZ 品種標準",
+  "url": "https://rabbitcouncil.co.nz/rabbit-breeds/netherland-dwarf",
+  "swatch": "#e3b34f",
+  "size": {"scale": 0.72, "trunk": 0.68, "body_depth": 0.375, "chest_width": 0.268, "loin_height": 1.1568, "tail": 0.09},
+  "limbs": {"build": "rabbit", "femur": 0.4513889, "hindfoot": 0.26, "toe_spacing": 0.06, "claw": 1},
+  "head": {
+    "family": {"hare": 0, "domestic": 1},
+    "skull_mm": 80, "skull_width_mm": 56,
+    "lip_detail": 1,
+    "sections": {
+      "domestic": {
+        "x": [0.603, 0.658, 0.717, 0.776, 0.831, 0.882, 0.929, 0.97, 1.005, 1.035, 1.062, 1.088],
+        "top": [1.386, 1.418, 1.442, 1.452, 1.45, 1.436, 1.408, 1.377, 1.346, 1.307, 1.267, 1.225],
+        "bottom": [0.94, 0.94, 0.94, 0.94, 0.94, 0.94, 0.946, 0.955, 0.966, 0.972, 0.98, 0.993],
+        "half_width": [
+          [0.158, 0.158, 0.136, 0.122, 0.098],
+          [0.165, 0.168, 0.158, 0.146, 0.114],
+          [0.165, 0.184, 0.178, 0.162, 0.12],
+          [0.154, 0.208, 0.195, 0.166, 0.124],
+          [0.153, 0.223, 0.206, 0.172, 0.138],
+          [0.157, 0.226, 0.209, 0.168, 0.14],
+          [0.153, 0.225, 0.208, 0.162, 0.136],
+          [0.151, 0.223, 0.208, 0.157, 0.12],
+          [0.15, 0.213, 0.205, 0.155, 0.102],
+          [0.135, 0.194, 0.192, 0.144, 0.09],
+          [0.118, 0.17, 0.172, 0.131, 0.078],
+          [0.098, 0.141, 0.147, 0.127, 0.071]
+        ]
+      }
+    }
+  },
+  "eye": {"scale": 1, "whole": 1, "round": 0.5, "iris_value": 0.27, "iris_gold": 0, "lash_length": 0.025, "brow_vibrissae": 0},
+  "ear": {"length": 0.3, "width": 0.088, "tip_round": 0.65, "disc": 0, "side": 0, "roll": 0, "carriage": 0, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.72, "rim": 0},
+  "whiskers": {"length": 1, "dark": 0},
+  "posture": {"crouch": 0.78},
+  "coat": {
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 16.5, "breast_tuft": 0.35, "tip_band": 0, "cheek_nap": 0.043, "face_plush_mm": 4.8, "plantar_brush": 0, "sole_tint": 0, "pigment": 0,
+    "special": [],
+    "brown_coat": {"back": [0.42, 0.34, 0.27], "flank": [0.42, 0.39, 0.36], "limb": [0.59, 0.49, 0.39], "cheek": [0.44, 0.4, 0.36], "muzzle": [0.57, 0.41, 0.26], "eye_ring": [0.94, 0.88, 0.8], "pale": 1, "limb_height": 1, "shoulder": [0.42, 0.39, 0.36], "shoulder_share": 0, "pale_from": 0.15, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.57, 0.41, 0.26], "nose_share": 0, "lip": [0.57, 0.41, 0.26], "lip_share": 0},
+    "coats": {
+      "winter": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "summer": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "northern-summer": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "blue-winter": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-autumn": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-spring": {"brown": 0, "gray": 0, "buff": 0, "blue": 0, "shortening": 0}
+    }
+  }
+}
