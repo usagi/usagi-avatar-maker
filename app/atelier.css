@@ -275,6 +275,8 @@ canvas.transparent-photo{background:repeating-conic-gradient(#42544d 0 25%,#3041
 }
 .welcome strong{font:500 13px system-ui;color:#e8e5f5}
 body:not(.dev):has(.welcome) #status{display:none}
+body:not(.dev) section>#status[role=alert]{position:absolute;inset:0;margin:auto;width:min(36em,calc(100% - 48px));height:fit-content;padding:16px 20px;box-sizing:border-box;border-radius:12px;background:#fff6e6;color:#171a33;line-height:1.7;overflow-wrap:anywhere}
+#status[role=alert]>button{display:block;margin:12px auto 0;padding:8px 18px;border:1px solid #171a33;border-radius:9px;background:none;color:inherit;font:600 14.5px system-ui;cursor:pointer}
 body:has(.welcome) :is(.at-season,.at-views,.at-sources,.at-hint,.at-tag){visibility:hidden}
 @keyframes observe{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.plate .orbit{animation:none}}

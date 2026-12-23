@@ -58,6 +58,13 @@ WebGPU 対応ブラウザーで http://127.0.0.1:18760/ を開きます。静的
 
 アプリのソースコードは [MIT](LICENSE) です。公式メーカーで作成したうさぎには[うさぎアバター利用条件](app/avatar-terms.js)があります。個人・個人事業は収益化も無料です。法人・団体の活動での利用には、無料特例を除きプレミアムライセンスが必要です。
 
+配布サイトに含まれるライブラリの著作権表示とライセンスは [THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md) にあります。依存を更新したら [unpm-gate](https://crates.io/crates/unpm-build) で作り直します。
+
+~~~sh
+cargo install unpm-build --version 1.2.0 --no-default-features --features gate --bin unpm-gate --locked
+unpm-gate run --config app/unpm-gate.json --write
+~~~
+
 # Usagi Avatar Maker
 
 [日本語](#うさぎアバターメーカー)
@@ -101,3 +108,5 @@ Start with [the field guide](app/field-guide.js), [studio](app/atelier.js), [mod
 ## License
 
 The application code, bundled Unity editor scripts and UAM Fleece shader are [MIT licensed](LICENSE). Retain the copyright and permission notices when redistributing them. Rabbits made with the official maker are covered by the [Rabbit Avatar Terms of Use](app/avatar-terms.js), also included in UsagiAvatar.txt in Unity packages. Individuals and sole proprietors can monetize for free. Organizations need a Premium License unless exempt. The English translation is provided for reference. The Japanese original prevails.
+
+Copyright notices and licenses for the libraries on the site are in [THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md).

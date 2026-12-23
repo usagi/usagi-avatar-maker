@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "product": { "name": "Usagi Avatar Maker", "id": "usagi-avatar-maker", "license_file": "../LICENSE" },
+  "licenses": {
+    "supplements": [
+      {
+        "ecosystem": "cargo",
+        "name": "profiling",
+        "version": "1.0.18",
+        "license": "MIT OR Apache-2.0",
+        "integrity": "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5",
+        "file": "licenses/profiling-1.0.18.txt",
+        "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333"
+      }
+    ]
+  },
+  "audit": { "cargo": { "lockfile": "Cargo.lock" } },
+  "notices": {
+    "output_markdown": "THIRD_PARTY_NOTICES.md",
+    "manual_header_file": "licenses/rust-std.md",
+    "cargo": { "manifest_path": "Cargo.toml", "target": "wasm32-unknown-unknown", "offline": false }
+  }
+}

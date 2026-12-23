@@ -32,6 +32,8 @@ pub struct Meta<'a> {
     pub code: &'a str,
     /// The terms of use in full, for people who open the file.
     pub terms: &'a str,
+    /// Where the same edition of the terms can be read. VRM has a field for this link, but none for the text.
+    pub terms_url: &'a str,
 }
 
 /// The "うさぎアバター利用条件" in the terms VRM 1.0 offers:
@@ -203,7 +205,7 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
             r#""samplers":[{{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33071}}],"images":[{images}],"#,
             r#""accessors":[{accessors}],"bufferViews":[{views}],"buffers":[{{"byteLength":{length}}}],"#,
             r#""extensions":{{"USAGI_avatar":{{"data":{code}}},"VRMC_vrm":{{"specVersion":"1.0","#,
-            r#""meta":{{"name":{name},"version":{version},"authors":[{author}],"licenseUrl":"https://vrm.dev/licenses/1.0/",{permissions}}},"#,
+            r#""meta":{{"name":{name},"version":{version},"authors":[{author}],"licenseUrl":"https://vrm.dev/licenses/1.0/","otherLicenseUrl":{terms_url},{permissions}}},"#,
             r#""humanoid":{{"humanBones":{{{humans}}}}},"#,
             r#""expressions":{{"preset":{{{preset}}},"custom":{{{custom}}}}},"#,
             r#""lookAt":{{"offsetFromHeadBone":[{gx},{gy},{gz}],"type":"bone"}}}}}}}}"#,
@@ -211,7 +213,7 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         roots = roots.join(","), nodes = nodes.join(","), primitives = primitives.join(","), names = names.join(","),
         inverse_bind = inverse_bind, skin_joints = joints.join(","), materials = materials.join(","), images = images.join(","),
         accessors = buffer.accessors.join(","), views = buffer.views.join(","), length = buffer.bytes.len(),
-        name = quote(meta.name), version = quote(meta.version), author = quote(meta.author), code = quote(meta.code), terms = quote(meta.terms), permissions = PERMISSIONS,
+        name = quote(meta.name), version = quote(meta.version), author = quote(meta.author), code = quote(meta.code), terms = quote(meta.terms), terms_url = quote(meta.terms_url), permissions = PERMISSIONS,
         humans = humans.join(","), preset = preset.join(","), custom = custom.join(","), gx = gaze.x, gy = gaze.y, gz = gaze.z,
     );
 
@@ -270,13 +272,13 @@ mod tests {
     fn file_is_a_binary_gltf_that_names_its_parts() {
         let model = crate::export::ExportModel::build_standing(&crate::head_export::preset("mountain"), 8_000);
         let textures = model.bake(&Default::default());
-        let file = super::vrm(&model, &textures, &super::Meta { name: "t\"est", author: "a", version: "1", code: "U1.x", terms: "terms" }, true);
+        let file = super::vrm(&model, &textures, &super::Meta { name: "t\"est", author: "a", version: "1", code: "U1.x", terms: "terms", terms_url: "https://example.com/t.txt" }, true);
         assert_eq!(&file[..4], b"glTF");
         assert_eq!(u32::from_le_bytes(file[8..12].try_into().unwrap()) as usize, file.len());
         let json_length = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;
         assert_eq!(json_length % 4, 0);
         let json = std::str::from_utf8(&file[20..20 + json_length]).unwrap();
-        for part in [r#""name":"t\"est""#, r#""leftUpperArm":{"node":"#, r#""blink":{"morphTargetBinds""#, r#""USAGI_avatar":{"data":"U1.x"}"#, r#""licenseUrl":"https://vrm.dev/licenses/1.0/""#] {
+        for part in [r#""name":"t\"est""#, r#""leftUpperArm":{"node":"#, r#""blink":{"morphTargetBinds""#, r#""USAGI_avatar":{"data":"U1.x"}"#, r#""licenseUrl":"https://vrm.dev/licenses/1.0/""#, r#""otherLicenseUrl":"https://example.com/t.txt""#] {
             assert!(json.contains(part), "{part}");
         }
         assert_eq!(&file[24 + json_length..28 + json_length], b"BIN\0");

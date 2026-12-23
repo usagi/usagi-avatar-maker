@@ -273,11 +273,11 @@ impl ExportJob {
     /// The file: kind 0 the rabbit rig and 1 the Humanoid rig as a .unitypackage, 2 the Humanoid rig
     /// as a .vrm. `code` is the share code of the avatar data and `terms` the terms of use; both are
     /// written into the file as they are. Original VRM tones bypass highlight protection.
-    pub fn pack(&self, kind: u32, name: &str, author: &str, code: &str, terms: &str, fleece: bool, original_vrm_tones: bool) -> Result<Vec<u8>, JsValue> {
+    pub fn pack(&self, kind: u32, name: &str, author: &str, code: &str, terms: &str, terms_url: &str, fleece: bool, original_vrm_tones: bool) -> Result<Vec<u8>, JsValue> {
         if kind > 2 || (kind == 2 && fleece) || (kind != 0) != self.standing { return Err("this job was shaped for another kind of export".into()); }
         let (Some(model), Some(textures)) = (&self.model, &self.textures) else { return Err("not painted yet".into()) };
         Ok(if kind == 2 {
-            vrm::vrm(model, textures, &vrm::Meta { name: if name.is_empty() { "Rabbit" } else { name }, author: if author.is_empty() { "Usagi Avatar Maker user" } else { author }, version: "1", code, terms }, !original_vrm_tones)
+            vrm::vrm(model, textures, &vrm::Meta { name: if name.is_empty() { "Rabbit" } else { name }, author: if author.is_empty() { "Usagi Avatar Maker user" } else { author }, version: "1", code, terms, terms_url }, !original_vrm_tones)
         } else {
             // The same rabbit exported again replaces itself in a Unity project; another rabbit or rig sits beside it.
             let identity = format!("{code} {}{}", ["rabbit-rig", "humanoid-rig"][kind as usize], if fleece { "-fleece" } else { "" });

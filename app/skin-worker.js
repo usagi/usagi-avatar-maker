@@ -8,11 +8,13 @@
 // Reuse the seated surface only after the WASM builder verifies its pose key.
 // One dedicated child solves the welded body while this worker grooms
 // the full mesh. Neither buffers nor mutable WASM memory are shared.
-// Cancelling the parent also closes its dedicated child.
+// Cancelling the parent also closes its dedicated child. If the child cannot
+// load or crashes, this worker bakes the same body alone and stops using children.
 import init,{EarContact,edit_ears,bake_design,SkinJob,WeightCache} from "./pkg/usagi_study.js";
 
-let child;
+let child,childFailed=false;
 async function parallelSkin(wasm,row,surface,prior,frames,previousPatch){
+ if(childFailed)return null;
  try{
    child??=new Worker(import.meta.url,{type:"module",name:"body-weights"});
  }catch(error){
@@ -25,18 +27,22 @@ async function parallelSkin(wasm,row,surface,prior,frames,previousPatch){
    const updated=job.take_surface();
    const graph=job.graph();
    const result=new Promise((resolve,reject)=>{
+     const lost=reason=>{childFailed=true;console.warn("Weight worker lost, using local solver",reason);resolve(null)};
      child.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
-     child.onerror=e=>{e.preventDefault();reject(Error(e.message||"Weight worker failed"))};
-     child.onmessageerror=()=>reject(Error("Weight transfer failed"));
+     child.onerror=e=>{e.preventDefault();lost(e.message||"load failed")};
+     child.onmessageerror=()=>lost("transfer failed");
      child.postMessage({wasm,row,graph,prior},[graph.buffer]);
    });
    frames=job.groom_resumed();
-   const {weights,checkpoint}=await result;
+   const solved=await result;
+   if(!solved){job.free();return null}
+   const {weights,checkpoint}=solved;
    const contact=new EarContact();
    const bytes=job.finish_edit(weights,contact);
    return {bytes,updated,checkpoint,frames,patch,contact:contact.take()};
  }finally{
    child.onmessage=child.onerror=child.onmessageerror=null;
+   if(childFailed){child.terminate();child=null}
  }
 }
 self.onmessage=async({data:{wasm,row,graph,parallel,ears,prior,frames:previous,patch:previousPatch,surface=new Uint32Array()}})=>{

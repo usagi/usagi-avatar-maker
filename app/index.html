@@ -6,7 +6,14 @@ try {
  if(saved==="ja"||saved==="en")initialLocale=saved;
 } catch {}
 document.documentElement.lang=initialLocale;
-</script><script src="theme.js"></script><link rel="icon" href="./atelier-icon.svg" type="image/svg+xml"><title>うさぎアバターメーカー · USAGI.NETWORK</title>
+</script><script src="theme.js"></script><link rel="icon" href="./atelier-icon.svg" type="image/svg+xml"><link rel="canonical" href="https://usagi-avatar-maker.usagi.network/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="うさぎアバターメーカー · Usagi Avatar Maker">
+<meta property="og:url" content="https://usagi-avatar-maker.usagi.network/">
+<meta property="og:image" content="https://usagi.network/software/usagi-avatar-maker/og-ja.png">
+<meta property="og:image:alt" content="うさぎアバターメーカー · USAGI.NETWORK">
+<meta name="twitter:card" content="summary_large_image">
+<title>うさぎアバターメーカー · USAGI.NETWORK</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#192621;color:#efeee5;font:15px system-ui}main{max-width:1440px;margin:auto;padding:20px}h1,h2{font:normal 26px serif}h2{font-size:20px;margin:12px 0 7px}i{display:block;font:italic 16px Georgia;color:#c6cfc4}article{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}canvas{width:100%;height:clamp(260px,32vw,520px);display:block;touch-action:none;cursor:grab;background:#364340}p{color:#d5ded3}@media(max-width:600px){article{grid-template-columns:1fr;gap:4px}main{padding:8px}canvas{height:65vw}h2{font-size:16px}i{display:block;font-size:12px}}#presetCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px}
 #presetCards button{display:grid;gap:5px;padding:12px;border:1px solid #76867c;border-radius:8px;background:#25362f;color:#f6f1e8;text-align:left;font:inherit;cursor:pointer}
 #presetCards small{color:#b4cbbb}#presetCards button:hover{background:#364a40}
@@ -79,6 +86,7 @@ button:disabled{opacity:.5}#roll{background:#edb2ce;color:#261925;font-size:20px
 <p>冬から春へ、背中に残る白い毛。岩の上でこちらをうかがう、ナキウサギの丸い耳。一羽ずつ姿を見比べられるのは、野外や飼育の現場で観察を重ね、写真や記録を残してくださった方々のおかげです。ありがとうございます。</p>
 <h3>小さな図鑑の主な出典</h3><ul></ul>
 <p>アプリのコードは MIT ライセンスです。参考資料の権利は各権利者に帰属します。作ったうさぎには「うさぎアバター利用条件」があります。</p>
+<p><a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">使用しているライブラリの著作権表示とライセンス ↗</a></p>
 </section></dialog>
 <script type="module">
 import {nearestColorName} from "./color-name.js";
@@ -125,6 +133,30 @@ const canvases=[...document.querySelectorAll(dev?'article canvas':'article secti
 const welcome=document.querySelector(".welcome"),hello=document.querySelector("#hello");
 if(dev)welcome.remove();
 else canvases[0].setAttribute("aria-busy","true");
+let viewFailed=false;
+// Say what happened on the stage itself, where the person is looking. Designs do not need
+// the renderer, so saving, sharing and meeting stay within reach.
+function viewStopped(message,reload){
+ viewFailed=true;
+ canvases[0].removeAttribute("aria-busy");
+ status.classList.remove("ready");
+ status.setAttribute("role","alert");
+ status.replaceChildren(message);
+ if(reload){
+   const again=document.createElement("button");
+   again.type="button";
+   again.textContent="再読み込み";
+   again.onclick=()=>location.reload();
+   status.append(again);
+ }
+ canvases[0].parentElement.append(status);
+ for(const tab of document.querySelectorAll("#tabOut,#tabIn"))tab.inert=false;
+}
+function deviceLost(error){
+ if(viewFailed)return;
+ console.error(error);
+ viewStopped("GPU との接続が切れ、3D表示が止まりました。再読み込みすると、編集中の子の続きから作れます。",true);
+}
 try{
  const wasm = await (await fetch("./pkg/usagi_study_bg.wasm")).arrayBuffer();
  let storage=null;try{storage=dev?null:localStorage}catch{}
@@ -510,7 +542,7 @@ try{
  const transfer=mountTransfer({onIdentity:()=>atelier?.saveIdentity(),followCamera:fn=>{coatCamera=fn;if(fn)draw()},onEnter:(mode,adopted)=>{if(mode==="make")atelier?.sync(adopted);else atelier?.leaveStudio()},copyLink:recipe.copyLink,saveDesign:recipe.saveFile,page:document.body,stage:canvases[0].parentElement,sheet:document.querySelector("#transfer"),
    tabs:{make:document.querySelector("#tabMake"),out:document.querySelector("#tabOut"),in:document.querySelector("#tabIn")},
    identity:recipe.identity,coat:()=>recipe.currentAvatar().recipe.coat,exportState:()=>views[0].export_state(),exporter,
-   currentCode:recipe.currentCode,terms:usageTerms,stageImage,tryOn:recipe.tryOn,showTerms});
+   currentCode:recipe.currentCode,terms:usageTerms,hasView:()=>!viewFailed,stageImage,tryOn:recipe.tryOn,showTerms});
  atelier=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,
    look:{borrowCamera,
      specimenCoat(design){views[0].set_coat_choice(readRecipe(design).choice);draw()},
@@ -575,7 +607,8 @@ try{
      renderer=await startRenderer(canvas,compiled,{
        camera:()=>coatCamera,save:skins.save,
        prepareSkin:(row,signal)=>skins.prepare(row,()=>{},signal,()=>{},true),
-       fail:error=>{status.classList.remove("ready");status.setAttribute("role","alert");status.textContent=String(error);console.error(error)}
+       lost:deviceLost,
+       fail:error=>{if(viewFailed)return;status.classList.remove("ready");status.setAttribute("role","alert");status.textContent=String(error);console.error(error)}
      });
      if(renderer){
        performance.mark("worker-renderer");
@@ -586,6 +619,7 @@ try{
    await init({module_or_path:compiled});
    const device=await prepare_gpu(canvas);
    const config=canvas.getContext("webgpu").getConfiguration?.();
+   config?.device.lost.then(info=>deviceLost(Error(info.message||info.reason)));
    const pipelines=config?.device.createRenderPipelineAsync
      ? await warm(config.device,config.format,study_shader()).catch(error=>console.warn("GPU warmup",error)) : null;
    performance.mark("gpu-warm");
@@ -676,7 +710,14 @@ try{
  if(watch) watch.disabled=false;
  if(!dev)updateMotion();
  scheduleBlink();draw();status.textContent='共通の照明・縮尺 ／ 左ドラッグで回転 · 中ドラッグで平行移動 · ホイールで拡大縮小';status.classList.add('ready');
-}catch(e){canvases[0].removeAttribute("aria-busy");welcome.remove();status.setAttribute('role','alert');status.textContent='3Dビューを開始できない ／ '+e;console.error(e)}
+}catch(e){
+ console.error(e);
+ // Name a missing WebGPU in words the person can act on. Keep the raw reason for other failures.
+ const adapter=await navigator.gpu?.requestAdapter().catch(()=>null);
+ welcome.remove();
+ viewStopped(adapter?'3D表示を開始できませんでした。ページを再読み込みしてください。 ／ '+e
+   :'このブラウザーでは、3D表示に必要な WebGPU を使えません。最新の Chrome または Edge で開いてください。設計図の保存と共有、ファイルから迎えることはこの画面でもできます。',!!adapter);
+}
 </script></html>
 
 

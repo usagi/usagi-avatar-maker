@@ -1,4 +1,6 @@
 // Build a fresh static site. Bind both cold-start caches to this exact generator.
+// The site redistributes compiled libraries, so it carries their notices: the checked list
+// for the crates and the toolchain's own file for the Rust standard library.
 import {spawnSync} from 'node:child_process';
 import {usageTerms,englishTerms,termsVersion} from "./avatar-terms.js";
 import {writeFileSync,readFileSync, mkdirSync, copyFileSync} from 'node:fs';
@@ -29,7 +31,15 @@ const files=[
   species.map(s=>'samples/'+s.id+'.jpg'),
   ['pkg/usagi_study.js','pkg/usagi_study_bg.wasm','pkg/first.json','pkg/first.bin','pkg/surface.bin']
 ].flat();
+// Read the notices before creating dist, so a missing file leaves nothing behind.
+// The byte order mark keeps names readable on servers that send no charset.
+const notices='\ufeff'+readFileSync('app/THIRD_PARTY_NOTICES.md','utf8');
+const sysroot=spawnSync('rustc',['--print','sysroot'],{encoding:'utf8'});
+if(sysroot.status!==0) throw sysroot.error??Error('rustc failed');
+const rust=readFileSync(sysroot.stdout.trim()+'/share/doc/rust/COPYRIGHT-library.html');
 mkdirSync('dist');
+writeFileSync('dist/THIRD_PARTY_NOTICES.txt',notices,{flag:'wx'});
+writeFileSync('dist/RUST-COPYRIGHT.html',rust,{flag:'wx'});
 writeFileSync('dist/usagi-terms-'+termsVersion+'.txt',usageTerms,{flag:'wx'});
 writeFileSync('dist/usagi-terms-'+termsVersion+'-en.txt',englishTerms,{flag:'wx'});
 for(const file of files){

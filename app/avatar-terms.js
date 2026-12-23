@@ -1,6 +1,8 @@
 // One edition for the reader, portable designs, model exports and print.
 // Preserve published editions when adding a new one. A missing ID means a legacy design.
 export const termsVersion = "1.0";
+// The app site serves this edition as a file. Models point to it, so later releases keep it in place.
+export const termsUrl = "https://usagi-avatar-maker.usagi.network/usagi-terms-" + termsVersion + ".txt";
 export const termsTitle = "うさぎアバター利用条件";
 export const edition = "第" + termsVersion + "版　｜　初版公開日から適用";
 export const sections = [
@@ -18,6 +20,10 @@ export const sections = [
    "作った方との約束を守り、受け取ったうさぎを販売するときは作者の許可を得てください。第三者の作品や商標などの権利をこの条件で許諾することはできません。VRMに設定された許諾はそのまま有効です。プレミアムと無料特例は当方の権利についての追加許諾です。"],
   ["禁止すること",
    "実在する人や団体へのなりすまし、誹謗中傷、差別、嫌がらせ、第三者の権利を侵害する利用、選挙運動・政治的宣伝・宗教的勧誘への利用を禁止します。性的・暴力的な表現は利用者の判断と責任で、法令や利用する場のルールを守ってください。"],
+  ["保証と責任",
+   "うさぎと書き出したファイルは現状のまま提供します。特定の目的への適合や、すべてのアプリ・環境での動作は保証しません。当方の軽い過失によって生じた損害については、法令で認められる範囲で責任を負いません。故意または重大な過失による責任は、この条件では制限しません。"],
+  ["条件の改定",
+   "この条件は改定することがあります。すでに作ったうさぎには、ファイルに記録された版の条件が引き続き適用され、受けた許諾がさかのぼって狭まることはありません。"],
   ["作者からのお願い",
    "誰かを不幸にしたり、誰かの幸せを奪ったりするために、このうさぎを使わないでください。あなたのうさぎが、あなたや、あなたの大切な人を幸せにしてくれたら嬉しいです。"]
 ];
@@ -50,6 +56,12 @@ Honor agreements with the creator and obtain their permission before selling a r
 
 Prohibited uses
 Do not impersonate real people or organizations, defame, discriminate, harass, infringe third-party rights, or use the rabbits for election campaigns, political propaganda or religious solicitation. Sexual or violent expression is at your own discretion and responsibility. Follow applicable laws and the rules of the service or venue you use.
+
+Warranty and liability
+Rabbits and exported files are provided as is. We do not guarantee fitness for a particular purpose or operation in every app or environment. To the extent permitted by law, we are not liable for damage caused by our slight negligence. These terms do not limit liability for intent or gross negligence.
+
+Changes to these terms
+We may revise these terms. Rabbits already created remain under the edition recorded in their files, and permissions already granted are not narrowed retroactively.
 
 A request from the creator
 Please don’t use these rabbits to make someone unhappy or take away their happiness. I hope your rabbit brings joy to you and the people you love.

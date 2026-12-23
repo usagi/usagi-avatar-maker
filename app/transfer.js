@@ -2,6 +2,8 @@
 // One Unity archive per choice. Fleece applies only to the included four-legged rig.
 // Edits in the export form also belong to the local draft. Shared previews
 // stay isolated until adoption. The Humanoid controller uses the fitted foot contacts.
+// An export draws only while its own `out` is current. Leaving the sheet or stopping replaces it.
+// Without a working 3D view the design can still be saved, shared and met. Only model files need the view.
 // Links and files share a reversible meeting. Ignore late reads after cancellation.
 // Request the live state and inset asynchronously from the canvas owner.
 // The seated coat inspector is opt-in. Its camera follows the maker, and
@@ -20,11 +22,11 @@ import { mountSurfacePreview } from "./surface-preview.js";
 const unitySteps = (prefab, motion) => ["プロジェクトに lilToon を入れる", "保存したファイルを Unity の画面へドラッグする", `Assets / Lagomorphs 内の ${prefab} をシーンへ置く`, motion];
 export const KINDS = [
   { icon: "paw", beta:false, title: "うさぎのまま動かす", detail: "Unity 用。四足で動く、毛つきのうさぎ。しぐさ8種付き", chips: ["四足の骨", "毛つき（lilToon）"], format: "この姿のまま Unity へ",
-    suffix: "-rabbit.unitypackage", size: "約 8 MB", place: "Unity", next: unitySteps("RabbitRig / Rabbit.prefab", "同じフォルダーの .anim を Animator で再生する（うたっちは Rabbit Rear、ティモテは Rabbit Wash）") },
+    suffix: "-rabbit.unitypackage", seconds: 10, size: "約 8 MB", place: "Unity", next: unitySteps("RabbitRig / Rabbit.prefab", "同じフォルダーの .anim を Animator で再生する（うたっちは Rabbit Rear、ティモテは Rabbit Wash）") },
   { icon: "person", beta:false, title: "人の動きで動かす", detail: "Unity 用。立ち姿で、人型アバターとして動く。しぐさ8種付きの四足版も同梱", chips: ["立ち姿", "毛は Unity で付く（lilToon）"], format: "Unity の Humanoid",
-    suffix: "-humanoid.unitypackage", size: "約 15 MB", place: "Unity", next: unitySteps("HumanoidRig / Rabbit.prefab", "再生中に Animator の Parameters で Sit をオンにすると座り、オフにすると立ちます。付属の立ち座りには Foot IK を使いません。しぐさ8種は RabbitRig / Rabbit.prefab で再生します。") },
+    suffix: "-humanoid.unitypackage", seconds: 25, size: "約 15 MB", place: "Unity", next: unitySteps("HumanoidRig / Rabbit.prefab", "再生中に Animator の Parameters で Sit をオンにすると座り、オフにすると立ちます。付属の立ち座りには Foot IK を使いません。しぐさ8種は RabbitRig / Rabbit.prefab で再生します。") },
   { icon: "cube", beta:false, title: "VRM 対応アプリで使う", detail: "立ち姿。毛は色と形だけになる", chips: ["立ち姿", "毛は色と形だけ"], format: "VRM 1.0",
-    suffix: ".vrm", size: "約 26 MB", place: "VRM 対応アプリ", next: ["VRM 1.0 に対応したアプリを開く", "保存したファイルを読み込む"] },
+    suffix: ".vrm", seconds: 15, size: "約 26 MB", place: "VRM 対応アプリ", next: ["VRM 1.0 に対応したアプリを開く", "保存したファイルを読み込む"] },
 ];
 const PHASES = [["shape", "形を作る", 8], ["paint", "毛並みを描く", 42], ["pack", "包む", 88]];
 /** Short names of the coats, by id (avatar-data.js `coatIds`). */
@@ -71,9 +73,10 @@ const link = (label, onclick) => h("button", { type: "button", class: "inline", 
  * `stageImage()` is a picture of the rabbit on screen. `tryOn(avatar)` shows another rabbit
  * in its place and returns `{keep(), revert()}`. `showTerms()` opens the terms of use.
  * `copyLink()` and `saveDesign()` hand the rabbit over without a model file and resolve to
- * what to tell the person. `onEnter(mode)` hears every change of mode.
+ * what to tell the person. `onEnter(mode)` hears every change of mode. `hasView()` is false once
+ * the 3D view has failed to start.
  */
-export function mountTransfer({ page, stage, sheet, tabs, identity, coat, exportState, exporter, followCamera, currentCode, terms, stageImage, tryOn, showTerms, copyLink, saveDesign, onIdentity = () => {}, onEnter = () => {} }) {
+export function mountTransfer({ page, stage, sheet, tabs, identity, coat, exportState, exporter, followCamera, currentCode, terms, stageImage, tryOn, showTerms, copyLink, saveDesign, hasView = () => true, onIdentity = () => {}, onEnter = () => {} }) {
   const tag = h("div", { class: "tf-tag" }), chips = h("div", { class: "tf-chips" }), inset = h("figure", { class: "tf-inset", hidden: true });
   const surfaceCanvas = h("canvas", { class: "tf-surface", hidden: true, "aria-label": "書き出される立ち姿" }), wait = h("p", { class: "tf-wait", hidden: true });
   stage.append(surfaceCanvas, wait, tag, chips, inset);
@@ -153,6 +156,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     resetCoat();
     const kind = KINDS[out.kind], standing = out.kind !== 0;
     showTag(identity.name.value.trim(), authorNote(identity.author.value.trim()));
+    if (!hasView()) { chips.replaceChildren(); return; }
     chips.replaceChildren(...kind.chips.map(text => h("span", { class: "chip" }, text)), h("span", { class: "chip quiet" }, kind.format));
     const request = ++previewed;
     surfaceCanvas.hidden = true;
@@ -179,15 +183,18 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
   async function write() {
     const kind = out.kind, name = identity.name.value.trim(), author = identity.author.value.trim();
     const fleece = kind !== 2 && useFleece;
-    out = { step: 3, kind, phase: "shape" };
+    const job = out = { step: 3, kind, phase: "shape" };
     drawOut();
     try {
-      const bytes = await exporter.write(await exportState(), kind, { name, author, code: await currentCode(), terms, fleece, originalTones }, phase => { out.phase = phase; drawOut(); });
-      if (out.saved) URL.revokeObjectURL(out.saved.url);
+      const state = await exportState(), code = await currentCode();
+      if (out !== job) return;
+      const bytes = await exporter.write(state, kind, { name, author, code, terms, fleece, originalTones }, phase => { if (out === job) { job.phase = phase; drawOut(); } });
+      if (out !== job) return;
       out = { step: "done", kind, saved: { url: URL.createObjectURL(new Blob([bytes])), file: fileStem(name) + (fleece ? "-fleece" : kind===2 && originalTones ? "-original" : "") + KINDS[kind].suffix, size: bytes.length } };
       drawOut();
       save();
     } catch (error) {
+      if (out !== job) return;
       out = { step: 2, kind, problem: error instanceof Stopped ? null : "書き出せませんでした ／ " + error.message + "。" + nameOf(name) + "はそのままです。" };
       drawOut();
     }
@@ -210,14 +217,19 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         manual.select();
       });
     };
+    const designCard = () => h("div", { class: "card light" }, h("b", {}, name + "の設計図"),
+      "リンクや設計図から、この子を迎えて続きを作れます。",
+      h("div", { class: "go" }, button("設計図だけ保存", "main", lightly(()=>saveDesign())), button("リンクをコピー", "", lightly(copyLink))),
+      h("small", {}, "名前・作者・連絡先も含まれます。"), light, manual,
+      h("button",{type:"button",class:"terms",onclick:showTerms},"このうさぎの利用条件　第"+termsVersion+"版"));
     comparison.hidden=out.kind!==0;
-    if (out.step === 1) {
+    if (!hasView()) {
+      sheet.replaceChildren(h("h2", {}, "保存・共有"), designCard(),
+        h("p", { class: "quiet" }, "3Dモデルの書き出しには、3D表示が必要です。"),
+        h("div", { class: "go" }, button("アトリエに戻る", "quiet", () => enter("make"))));
+    } else if (out.step === 1) {
       sheet.replaceChildren(h("h2", {}, "保存・共有"),
-        h("div", { class: "card light" }, h("b", {}, name + "の設計図"),
-          "リンクや設計図から、この子を迎えて続きを作れます。",
-          h("div", { class: "go" }, button("設計図だけ保存", "main", lightly(()=>saveDesign())), button("リンクをコピー", "", lightly(copyLink))),
-          h("small", {}, "名前・作者・連絡先も含まれます。"), light, manual,
-          h("button",{type:"button",class:"terms",onclick:showTerms},"このうさぎの利用条件　第"+termsVersion+"版")),
+        designCard(),
         h("h3", {}, "3Dモデルを書き出す"),
         h("p",{class:"quiet"},"Unity（lilToon）では毛並みや陰影が変わります。VRMでは毛束を再現しません。"),
         step("now", 1, "どこで使いますか", h("div", { role: "radiogroup", "aria-label": "どこで使いますか" }, ...KINDS.map((k, i) =>
@@ -245,14 +257,14 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
           h("button", { type: "button", class: "terms", onclick: showTerms }, icon("doc"), "利用条件も一緒に入ります（読む）"),
           out.problem ? h("p", { class: "alert", role: "alert" }, icon("warn"), h("span", {}, out.problem)) : null),
         step("later", 3, "書き出す"),
-        h("div", { class: "go" }, button("書き出す", "main", write, icon("out")), h("small", {}, "長くて 15 秒ほどかかります。", h("br"), kind.size + " のファイルができます。")));
+        h("div", { class: "go" }, button("書き出す", "main", write, icon("out")), h("small", {}, kind.seconds + " 秒ほどかかります。端末によって長くなります。", h("br"), kind.size + " のファイルができます。")));
     } else if (out.step === 3) {
       const at = PHASES.findIndex(([id]) => id === out.phase);
       sheet.replaceChildren(h("h2", {}, "渡す",...(kind.beta ? [" ",betaBadge(kind)] : [])), lead,
         step("done", "ok", kind.title + (out.kind!==2 && useFleece ? " ＋ UAM Fleece" : "")), step("done", "ok", "名前・作者・毛衣・設計図・利用条件"),
         step("now", 3, "書き出しています…", h("div", { class: "bar", role: "progressbar", "aria-label": "書き出しの進み具合", "aria-valuetext": PHASES[at][1] }, h("b", { style: "width:" + PHASES[at][2] + "%" })),
           h("div", { class: "phases", role: "status" }, ...PHASES.map(([, label], i) => h("span", { class: i < at ? "ok" : i === at ? "cur" : "" }, label)))),
-        h("div", { class: "go" }, button("やめる", "quiet", () => exporter.stop()), h("small", {}, "このままお待ちください。")));
+        h("div", { class: "go" }, button("やめる", "quiet", () => { out = { step: 2, kind: out.kind }; exporter.stop(); drawOut(); }), h("small", {}, "このままお待ちください。")));
     } else {
       const { file, size } = out.saved;
       sheet.replaceChildren(h("h2", {}, "書き出しました"), h("p", { class: "lead", role: "status" }, file + "　" + Math.max(1, Math.round(size / 1e6)) + " MB　を保存しました。"),
@@ -261,7 +273,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         h("div", { class: "go" }, button("アトリエに戻る", "main", () => enter("make")), button("もう一度保存", "", save),
           button("別の形でも書き出す", "quiet", () => { URL.revokeObjectURL(out.saved.url); out = { step: 1, kind: out.kind }; drawOut(); })));
     }
-    sheet.querySelector(out.step === 1 ? "input:checked" : ".btn.main, .btn")?.focus({ preventScroll: true });
+    sheet.querySelector(out.step === 1 && hasView() ? "input:checked" : ".btn.main, .btn")?.focus({ preventScroll: true });
   }
 
   // ---- Meeting.
@@ -294,7 +306,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
       const avatar = code ? await decodeAvatar(code) : bytes[start] === 0x7b ? readAvatar(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))) : await decodeAvatar(await codeFromFile(bytes));
       if (request !== meeting) return;
       // Deep links can arrive before the renderer is ready.
-      if (file) {
+      if (file && hasView()) {
         const picture = await stageImage();
         if (request !== meeting) return;
         inset.replaceChildren(picture, h("figcaption", {}, "いまの子　" + current));
@@ -345,7 +357,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
 
   function enter(mode, adopted = false) {
     const from = page.dataset.mode;
-    if (from === "out" && mode !== "out") { ++previewed; resetCoat(); if (out.step === 3) exporter.stop(); if (out.saved) URL.revokeObjectURL(out.saved.url); surfaceCanvas.hidden = wait.hidden = true; }
+    if (from === "out" && mode !== "out") { ++previewed; resetCoat(); if (out.step === 3) exporter.stop(); if (out.saved) URL.revokeObjectURL(out.saved.url); out = { step: 1, kind: 0 }; surfaceCanvas.hidden = wait.hidden = true; }
     if (from === "in" && mode !== "in") leaveTrial();
     page.dataset.mode = mode;
     for (const [key, tab] of Object.entries(tabs)) { if (key === mode) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current"); }

@@ -20,7 +20,8 @@ export function stageExtent(){
 // Keep one replaceable pose and one replaceable full design behind work in
 // flight. The editor owns undo history. Captures, exports and partial geometry
 // operations first submit the design they depend on, in worker message order.
-export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin}){
+// `lost` hears once when the GPU device is gone. Nothing is drawn after that.
+export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,lost=fail}){
  if(!canvas.transferControlToOffscreen || !globalThis.Worker)return null;
  const worker=new Worker(new URL("./render-worker.js",import.meta.url),{type:"module"});
  let serial=0,dead=false;
@@ -33,7 +34,13 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin}
      pending.set(id,{resolve,reject});
    });
  }
- worker.onmessage=({data:{id,result,error}})=>{
+ worker.onmessage=({data:{id,result,error,lost:reason}})=>{
+   if(reason!==undefined){
+     const gone=Error("GPU device lost: "+reason);
+     lost(gone);
+     stop(gone);
+     return;
+   }
    const task=pending.get(id);
    pending.delete(id);
    if(error)task.reject(Error(error));else task.resolve(result);
@@ -182,6 +189,7 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin}
    set_mouth(...args){mouth=args},
    set_ear_posture(...args){ears=args},
    draw(...args){
+     if(dead)return false;
      // Pose times are absolute, but the dewlap integrates elapsed seconds.
      // Carry the skipped interval forward when replacing a queued frame.
      if(next)args[6]+=next.args[6];

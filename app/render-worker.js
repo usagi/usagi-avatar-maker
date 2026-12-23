@@ -25,6 +25,8 @@ async function run({op,args}){
    device=await prepare_offscreen(canvas);
    const config=canvas.getContext("webgpu").getConfiguration?.();
    queue=config?.device.queue;
+   // A driver reset or a reclaimed GPU leaves the last frame on screen. Tell the page.
+   config?.device.lost.then(info=>postMessage({lost:info.message||info.reason}));
    if(config?.device.createRenderPipelineAsync)
      pipelines=await warm(config.device,config.format,study_shader()).catch(e=>console.warn("GPU warmup",e));
    return;

@@ -58,6 +58,30 @@ test("slow GPU keeps only the latest pose, preserves elapsed time and freezes th
  assert.equal(sent[2].args[0].args[6],0.02);
 });
 
+test("a lost GPU device is reported once and stops drawing",async t=>{
+ const prior=globalThis.Worker;
+ t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker});
+ const heard=[],failed=[],sent=[];let worker;
+ globalThis.Worker=class {
+   constructor(){worker=this}
+   postMessage({id,op}){
+     if(op==="probe"||op==="prepare")queueMicrotask(()=>this.onmessage({data:{id,result:true}}));
+     else sent.push(op);
+   }
+   terminate(){this.ended=true}
+ };
+ const view=await startRenderer({transferControlToOffscreen:()=>({})},null,{fail:e=>failed.push(e),lost:e=>heard.push(e.message),camera:()=>null});
+ view.draw(600,400,0,0,4,0,0);
+ worker.onmessage({data:{lost:"reset"}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(heard,["GPU device lost: reset"]);
+ assert.equal(failed.length,1);
+ assert.equal(worker.ended,true);
+ assert.equal(view.draw(600,400,1,0,4,0,0),false);
+ assert.deepEqual(sent,["frame"]);
+ await assert.rejects(view.export_state());
+});
+
 test("rapid sculpting keeps the last complete shape, pigments, pose and matching cache key",async t=>{
  const prior=globalThis.Worker;
  t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker});
