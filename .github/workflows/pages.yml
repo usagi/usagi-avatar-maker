@@ -1,6 +1,11 @@
 name: Pages
 on:
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to GitHub Pages after verification
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -28,6 +33,7 @@ jobs:
         with:
           path: dist
   deploy:
+    if: inputs.deploy && github.event.repository.private == false
     needs: build
     permissions:
       contents: read
