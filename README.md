@@ -98,7 +98,7 @@ WebGPU 対応ブラウザーで `http://127.0.0.1:18760/` を開きます。静�
 - **サードパーティ著作権表示**: [THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md)。依存更新時は [unpm-gate](https://crates.io/crates/unpm-build) で再生成します。
 
 ```sh
-cargo install unpm-build --version 1.2.0 --no-default-features --features gate --bin unpm-gate --locked
+cargo install unpm-build --version 2.0.0 --no-default-features --features gate --bin unpm-gate --locked
 unpm-gate run --config app/unpm-gate.json --write
 ```
 
