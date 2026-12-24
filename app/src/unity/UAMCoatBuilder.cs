@@ -31,8 +31,10 @@ using System.Collections.Generic;
 
 namespace UsagiNetwork.Lagomorphs {
 public static class UAMCoatBuilder {
- public static void Apply(SkinnedMeshRenderer skin,string dir){
-  var mesh=Make(skin,dir,out var mats);
+ public static void Apply(SkinnedMeshRenderer skin,string dir){ApplyWithMode(skin,dir,false);}
+ public static void ApplyHumanoid(SkinnedMeshRenderer skin,string dir){ApplyWithMode(skin,dir,true);}
+ static void ApplyWithMode(SkinnedMeshRenderer skin,string dir,bool humanoid){
+  var mesh=MakeWithMode(skin,dir,out var mats,humanoid);
   if(mesh==skin.sharedMesh)return;
   skin.sharedMesh=mesh;
   skin.sharedMaterials=mats;
@@ -60,8 +62,17 @@ public static class UAMCoatBuilder {
     weight0=list[0].Value/total,weight1=list[1].Value/total,weight2=list[2].Value/total,weight3=list[3].Value/total};
   }
  }
+ struct Ribbon {
+  public Root blend;
+  public BoneWeight skinWeight;
+  public Vector3 anchor,shaft,bend,normal;
+  public Vector2 st;
+  public float phase,width;
+ }
 
- public static Mesh Make(SkinnedMeshRenderer skin,string dir,out Material[] materials){
+ public static Mesh Make(SkinnedMeshRenderer skin,string dir,out Material[] materials){return MakeWithMode(skin,dir,out materials,false);}
+ public static Mesh MakeHumanoid(SkinnedMeshRenderer skin,string dir,out Material[] materials){return MakeWithMode(skin,dir,out materials,true);}
+ static Mesh MakeWithMode(SkinnedMeshRenderer skin,string dir,out Material[] materials,bool humanoid){
   var src=skin.sharedMesh;
   materials=skin.sharedMaterials;
   float reach,wool,unit;
@@ -70,6 +81,14 @@ public static class UAMCoatBuilder {
    unit=r.ReadSingle();reach=unit*r.ReadSingle();r.ReadSingle();wool=version>=6?r.ReadSingle():0;
   }
   if(wool<=0 || !materials[0].HasProperty("_FurLengthMask"))return src;
+  int maxRibbons=36000;
+  if(humanoid){
+   int srcTris=0;
+   for(int s=0;s<src.subMeshCount;s++)srcTris+=src.GetTriangles(s).Length/3;
+   // Keep total triangles strictly under VRChat PC Good limit (70,000 tris).
+   maxRibbons=Mathf.Max(0,(69600-srcTris)/4);
+   if(maxRibbons==0)return src;
+  }
   Texture2D Load(string name){
    var tex=new Texture2D(2,2,TextureFormat.RGBA32,false,true);
    if(!tex.LoadImage(File.ReadAllBytes(dir+"/"+name+".png")))throw new IOException(name);
@@ -99,8 +118,31 @@ public static class UAMCoatBuilder {
   var sleeve=weights.Select(w=>arms[w.boneIndex0]*w.weight0+arms[w.boneIndex1]*w.weight1
     +arms[w.boneIndex2]*w.weight2+arms[w.boneIndex3]*w.weight3).ToArray();
   var tri=src.GetTriangles(0);
+  var bodyCands=humanoid?new List<Ribbon>():null;
+  var downCands=humanoid?new List<Ribbon>():null;
+  void EmitRibbon(Ribbon rb){
+   int start=pos.Count;
+   for(int row=0;row<=2;row++){
+    float layer=row*.5f;
+    var tangent=(rb.shaft+2*layer*rb.bend).normalized;
+    for(int edge=-1;edge<=1;edge+=2){
+     pos.Add(rb.anchor+rb.shaft*layer+rb.bend*layer*layer);uv.Add(rb.st);normals.Add(rb.normal);weights.Add(rb.skinWeight);
+     tangents.Add(new Vector4(tangent.x,tangent.y,tangent.z,1));
+     tuft.Add(new Vector4(edge,layer,rb.phase,rb.width*(1-.47f*layer)));roots.Add(rb.blend);
+    }
+    if(row==0)continue;
+    int q=start+(row-1)*2;
+    faces.AddRange(new[]{q,q+2,q+1,q+1,q+2,q+3});
+   }
+  }
   void Grow(bool down){
-   for(int k=0;k<tri.Length && roots.Count<36000;k+=3){
+   var target=humanoid?(down?downCands:bodyCands):null;
+   float densityScale=humanoid?.42f:1f;
+   float sweepScale=humanoid?.16f:.36f;
+   float widthScale=humanoid?.92f:1f;
+   float minAnchorY=humanoid?.16f:.13f;
+   float minTipY=humanoid?.05f:.035f;
+   for(int k=0;k<tri.Length && (humanoid || roots.Count<36000);k+=3){
     int a=tri[k],b=tri[k+1],c=tri[k+2];
     float patch=0;
     if(down){
@@ -108,7 +150,7 @@ public static class UAMCoatBuilder {
      if(patch<=0)continue;
     }
     var area=Vector3.Cross(pos[b]-pos[a],pos[c]-pos[a]).magnitude/(unit*unit);
-    int samples=Mathf.Min(16,(int)(Rand()+area*(down?1080*patch:555)*Mathf.Sqrt(wool)));
+    int samples=Mathf.Min(16,(int)(Rand()+area*(down?1080*patch:555)*Mathf.Sqrt(wool)*densityScale));
     for(int j=0;j<samples;j++){
      float x=Rand(),y=Rand();if(x+y>1){x=1-x;y=1-y;}
      float z=1-x-y;
@@ -121,8 +163,8 @@ public static class UAMCoatBuilder {
      float join=Mathf.Clamp01(bib+skirt);
      float threshold=.27f-.17f*bib-.10f*skirt;
      var anchor=pos[a]*x+pos[b]*y+pos[c]*z;
-     if(down){if(l<.015f||anchor.y<unit*.10f)continue;}
-     else if(l<threshold || anchor.y<unit*.13f || Rand()>Mathf.Lerp(.87f*l,1,join))continue;
+     if(down){if(l<.015f||anchor.y<unit*(humanoid?.16f:.10f))continue;}
+     else if(l<threshold || anchor.y<unit*minAnchorY || Rand()>Mathf.Lerp(.87f*l,1,join))continue;
      var blend=new Root{a=a,b=b,c=c,x=x,y=y,z=z};
      var skinWeight=blend.Blend(weights);
      var n=(normals[a]*x+normals[b]*y+normals[c]*z).normalized;
@@ -134,50 +176,102 @@ public static class UAMCoatBuilder {
      // Follow the coat down the sides instead of adding a radial halo.
      // The underside rolls into the floor during the stretch clip.
      float underside=.28f+.26f*join;
-     if(!down && n.y< -underside)continue;
+     if(!down && !humanoid && n.y< -underside)continue;
      var fall=Vector3.ProjectOnPlane(Vector3.down,n);
      var sweep=Vector3.ProjectOnPlane(Vector3.back,n);
      float drape=.76f+.32f*join;
-     float flow=Mathf.SmoothStep(0,1,Mathf.Clamp01((n.y+underside)/.6f));
+     float flow=humanoid?1f:Mathf.SmoothStep(0,1,Mathf.Clamp01((n.y+underside)/.6f));
      size=(size+unit*(.005f+.017f*join)*wool)*(.32f+.68f*flow);
-     axis=(axis+n*.09f+fall*drape+sweep*.36f).normalized;
+     axis=(axis+n*.09f+fall*drape+sweep*sweepScale).normalized;
      float phase=Rand()*90;
      // Fade into the short pile instead of stopping at a hard length threshold.
      float margin=Mathf.SmoothStep(0,1,Mathf.Clamp01((l-threshold)/.3f));
-     float width=size*(.105f+.071f*Rand()+.026f*join)*Mathf.Lerp(.38f,1,margin);
+     float width=size*(.105f+.071f*Rand()+.026f*join)*Mathf.Lerp(.38f,1,margin)*widthScale;
      if(down){
       // Lift the tips out of the inner fold. Taper toward the paw and
       // retain the baked root colour as the arm rotates into the light.
       float inner=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(n.x*Mathf.Sign(anchor.x)));
       size=unit*wool*Mathf.Lerp(.026f,.085f,Mathf.Clamp01(l*2+region.x*.45f))*(.45f+.55f*inner);
       axis=(n*.62f+axis*.48f+fall*.55f).normalized;
-      width=size*(.10f+.065f*Rand());
+      width=size*(.10f+.065f*Rand())*widthScale;
       phase=-phase;
      }
      float spread=1+.09f*(2*Rand()-1);
      var lean=Vector3.Cross(axis,new Vector3(.53f,.81f,.23f))*(Rand()-.5f)*.42f;
      var shaft=(axis*spread+n*.10f+lean)*size*(1.04f+.14f*join);
-     var bend=(fall*.28f+sweep*.15f)*size;
-     if(anchor.y+shaft.y+bend.y<.035f*unit)continue;
-     int start=pos.Count;
-     for(int row=0;row<=2;row++){
-      float layer=row*.5f;
-      var tangent=(shaft+2*layer*bend).normalized;
-      for(int edge=-1;edge<=1;edge+=2){
-       pos.Add(anchor+shaft*layer+bend*layer*layer);uv.Add(st);normals.Add(n);weights.Add(skinWeight);
-       tangents.Add(new Vector4(tangent.x,tangent.y,tangent.z,1));
-       tuft.Add(new Vector4(edge,layer,phase,width*(1-.47f*layer)));roots.Add(blend);
-      }
-      if(row==0)continue;
-      int q=start+(row-1)*2;
-      faces.AddRange(new[]{q,q+2,q+1,q+1,q+2,q+3});
-     }
+     var bend=(fall*.28f+sweep*(humanoid?.08f:.15f))*size;
+     if(anchor.y+shaft.y+bend.y<minTipY*unit)continue;
+     var rb=new Ribbon{blend=blend,skinWeight=skinWeight,anchor=anchor,shaft=shaft,bend=bend,normal=n,st=st,phase=phase,width=width};
+     if(humanoid)target.Add(rb);
+     else EmitRibbon(rb);
     }
    }
   }
   Grow(false);Grow(true);
+  if(humanoid){
+   // Deterministically stride-sample across the whole body and sleeves so no region goes bald.
+   int total=bodyCands.Count+downCands.Count;
+   if(total>0){
+    int bodyQuota=total<=maxRibbons?bodyCands.Count:Mathf.RoundToInt((float)maxRibbons*bodyCands.Count/total);
+    bodyQuota=Mathf.Clamp(bodyQuota,0,Mathf.Min(bodyCands.Count,maxRibbons));
+    int downQuota=Mathf.Min(downCands.Count,maxRibbons-bodyQuota);
+    void EmitSampled(List<Ribbon> cands,int quota){
+     if(quota<=0 || cands.Count==0)return;
+     if(quota>=cands.Count){foreach(var rb in cands)EmitRibbon(rb);return;}
+     double step=(double)cands.Count/quota;
+     for(int i=0;i<quota;i++)EmitRibbon(cands[(int)(i*step)]);
+    }
+    EmitSampled(bodyCands,bodyQuota);
+    EmitSampled(downCands,downQuota);
+   }
+  }
   Object.DestroyImmediate(length);Object.DestroyImmediate(lay);
   if(roots.Count==0)return src;
+  // Compact pruned Humanoid sit-contact ribbons out of vertices so no orphan vertices remain in BakeMesh.
+  var sit=humanoid?AssetDatabase.LoadAssetAtPath<AnimationClip>(dir+"/Rabbit Sit.anim"):null;
+  var sitDown=humanoid?AssetDatabase.LoadAssetAtPath<AnimationClip>(dir+"/Rabbit Sit Down.anim"):null;
+  if(humanoid && (sit||sitDown)){
+   var probe=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+   probe.SetVertices(pos);probe.boneWeights=weights.ToArray();probe.bindposes=src.bindposes;
+   probe.SetTriangles(src.GetTriangles(0),0);
+   var copy=Object.Instantiate(skin.transform.root.gameObject);
+   var baked=new Mesh();
+   var contact=new bool[roots.Count/6];
+   try{
+    var check=copy.GetComponentInChildren<SkinnedMeshRenderer>();
+    check.sharedMesh=probe;
+    void CheckSit(AnimationClip clip,float time){
+     clip.SampleAnimation(copy,Mathf.Min(clip.length,time));
+     check.BakeMesh(baked);
+     var points=baked.vertices;
+     for(int i=original;i<points.Length;i++){
+      float margin=tuft[i].w;
+      if(check.transform.TransformPoint(points[i]).y<margin)contact[(i-original)/6]=true;
+     }
+    }
+    if(sitDown)foreach(float t in new[]{0f,0.35f,0.70f,1.0f})CheckSit(sitDown,t);
+    if(sit)CheckSit(sit,0f);
+   }finally{Object.DestroyImmediate(copy);Object.DestroyImmediate(baked);Object.DestroyImmediate(probe);}
+   var newPos=pos.GetRange(0,original);var newUv=uv.GetRange(0,original);
+   var newNormals=normals.GetRange(0,original);var newTangents=tangents.GetRange(0,original);
+   var newWeights=weights.GetRange(0,original);var newTuft=tuft.GetRange(0,original);
+   var newRoots=new List<Root>(roots.Count);var newFaces=new List<int>(faces.Count);
+   for(int r=0;r<contact.Length;r++){
+    if(contact[r])continue;
+    int oldBase=original+r*6;
+    int newBase=newPos.Count;
+    for(int k=0;k<6;k++){
+     newPos.Add(pos[oldBase+k]);newUv.Add(uv[oldBase+k]);
+     newNormals.Add(normals[oldBase+k]);newTangents.Add(tangents[oldBase+k]);
+     newWeights.Add(weights[oldBase+k]);newTuft.Add(tuft[oldBase+k]);
+     newRoots.Add(roots[r*6+k]);
+    }
+    for(int j=0;j<12;j++)newFaces.Add(faces[r*12+j]-oldBase+newBase);
+   }
+   if(newFaces.Count==0)return src;
+   pos=newPos;uv=newUv;normals=newNormals;tangents=newTangents;
+   weights=newWeights;tuft=newTuft;roots=newRoots;faces=newFaces;
+  }
   var dst=new Mesh{name="UAM Fleece",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
   dst.SetVertices(pos);dst.SetNormals(normals);dst.SetTangents(tangents);dst.SetUVs(0,uv);dst.SetUVs(1,tuft);
   dst.boneWeights=weights.ToArray();dst.bindposes=src.bindposes;dst.subMeshCount=src.subMeshCount+1;
@@ -193,11 +287,12 @@ public static class UAMCoatBuilder {
    src.GetBlendShapeFrameVertices(s,f,dv,dn,dt);
    dst.AddBlendShapeFrame(src.GetBlendShapeName(s),src.GetBlendShapeFrameWeight(s,f),Extend(dv),Extend(dn),Extend(dt));
   }
-  // Sample the installed animation on an isolated copy. Remove only ribbons
+  dst.RecalculateBounds();
+  // Sample installed animations on an isolated copy. Remove only ribbons
   // that cross the contact plane, retaining all original skin and shape indices.
-  var stretch=AssetDatabase.LoadAssetAtPath<AnimationClip>(dir+"/Rabbit Stretch.anim");
-  var wash=AssetDatabase.LoadAssetAtPath<AnimationClip>(dir+"/Rabbit Wash.anim");
-  if(stretch||wash){
+  var stretch=humanoid?null:AssetDatabase.LoadAssetAtPath<AnimationClip>(dir+"/Rabbit Stretch.anim");
+  var wash=humanoid?null:AssetDatabase.LoadAssetAtPath<AnimationClip>(dir+"/Rabbit Wash.anim");
+  if(!humanoid && (stretch||wash)){
    var copy=Object.Instantiate(skin.transform.root.gameObject);
    var baked=new Mesh();
    try{
@@ -220,13 +315,20 @@ public static class UAMCoatBuilder {
     for(int i=0;i<contact.Length;i++)if(!contact[i])
      for(int j=0;j<12;j++)kept.Add(faces[i*12+j]);
     dst.SetTriangles(kept,src.subMeshCount);
-
    }finally{Object.DestroyImmediate(copy);Object.DestroyImmediate(baked);}
   }
   var shader=Shader.Find("USAGI.NETWORK/UAM Fleece");
   if(!shader||!shader.isSupported||ShaderUtil.ShaderHasError(shader))throw new System.Exception("UAM Fleece shader missing or unsupported");
   var mat=new Material(shader){name="UAM Fleece",mainTexture=materials[0].mainTexture};
-  mat.SetFloat("_Density",Mathf.Lerp(.44f,.63f,wool));
+  if(humanoid){
+   mat.SetFloat("_Density",Mathf.Lerp(.40f,.58f,wool));
+   mat.SetFloat("_RootFade",.32f);
+   mat.SetFloat("_FaceFade",.75f);
+   mat.SetFloat("_EdgePower",1.85f);
+   mat.SetFloat("_ShadeMatch",1f);
+  }else{
+   mat.SetFloat("_Density",Mathf.Lerp(.44f,.63f,wool));
+  }
   materials=materials.Concat(new[]{mat}).ToArray();
   dst=RigImporter.Save(dst,dir+"/UAM Fleece.asset");
   materials[materials.Length-1]=RigImporter.Save(mat,dir+"/UAM Fleece.mat");

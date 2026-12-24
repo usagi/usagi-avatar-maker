@@ -557,7 +557,7 @@ export const english = {
   "毛衣": "Coat",
   "Unity の被毛": "Unity fur",
   "lilToon のみ": "lilToon only",
-  "長毛の四足版に自動適用（Built-in 専用）。人型本体と短毛は lilToon のみです。": "Applied to long-haired quadrupeds (Built-in only). Humanoids and short coats use lilToon only.",
+  "長毛の四足版・人型（VRChat PC Good 枠内）に自動適用（Built-in 専用）。短毛は lilToon のみです。": "Applied to long-haired quadrupeds and humanoids (within VRChat PC Good budget, Built-in only). Short coats use lilToon only.",
   "VRM の毛色": "VRM color",
   "白飛びを抑える": "Protect highlights",
   "使うアプリで白い毛の陰影が飛ぶときにオンにしてください。明るい毛色を少し暗くします。": "Enable if white fur loses detail in your app. Slightly darkens light coats.",

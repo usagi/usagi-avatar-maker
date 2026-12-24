@@ -85,8 +85,9 @@ namespace UsagiNetwork.Lagomorphs
             // marker travels with the re-exported rabbit only. Leave unrelated
             // legacy prefabs (marker 1) and plain projects untouched.
             var seat = Beside(path, "UAMSeat.txt");
-            if (File.Exists(seat)) return "Rabbit " + h.ToString("x8") + " Seat " + File.ReadAllText(seat).Trim();
             var marker = Beside(path, "UAMFleece.txt");
+            var fleeceTag = File.Exists(marker) ? " Fleece " + File.ReadAllText(marker).Trim() : "";
+            if (File.Exists(seat)) return "Rabbit " + h.ToString("x8") + " Seat " + File.ReadAllText(seat).Trim() + fleeceTag;
             var revision = File.Exists(marker) ? File.ReadAllText(marker).Trim() : "1";
             return "Rabbit " + h.ToString("x8") + (revision == "1" ? "" : " Fleece " + revision);
         }
@@ -273,6 +274,15 @@ namespace UsagiNetwork.Lagomorphs
             }
             else
             {
+                if (human.Count > 0 && File.Exists(Beside(path, "UAMFleece.txt")) && skin.sharedMaterials[0].HasProperty("_FurLengthMask"))
+                {
+                    var builder = typeof(RigImporter).Assembly.GetType("UsagiNetwork.Lagomorphs.UAMCoatBuilder");
+                    var apply = builder?.GetMethod("ApplyHumanoid", new[] { typeof(SkinnedMeshRenderer), typeof(string) });
+                    if (apply == null || Shader.Find("USAGI.NETWORK/UAM Fleece") == null ||
+                        GraphicsSettings.currentRenderPipeline != null)
+                        Debug.LogWarning("UAM Fleece unavailable. Using lilToon. Import all files in a Built-in project.");
+                    else apply.Invoke(null, new object[] { skin, Path.GetDirectoryName(path).Replace('\\', '/') });
+                }
                 PrefabUtility.SaveAsPrefabAsset(root, Beside(path, "Rabbit.prefab"));
                 if (human.Count > 0)
                 {
@@ -800,7 +810,7 @@ namespace UsagiNetwork.Lagomorphs
             {
                 // The optional class is absent from plain lilToon packages.
                 var builder = typeof(RigImporter).Assembly.GetType("UsagiNetwork.Lagomorphs.UAMCoatBuilder");
-                var apply = builder?.GetMethod("Apply");
+                var apply = builder?.GetMethod("Apply", new[] { typeof(SkinnedMeshRenderer), typeof(string) });
                 if (apply == null || Shader.Find("USAGI.NETWORK/UAM Fleece") == null ||
                     GraphicsSettings.currentRenderPipeline != null)
                     Debug.LogWarning("UAM Fleece unavailable. Using lilToon. Import all files in a Built-in project.");

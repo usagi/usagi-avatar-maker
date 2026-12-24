@@ -1,5 +1,5 @@
 // Offer highlight protection only on VRM. The source recipe keeps its colours.
-// One Unity archive per choice. Fleece applies only to the included four-legged rig.
+// One Unity archive per choice. Fleece applies to long coats in quadruped and humanoid rigs.
 // Edits in the export form also belong to the local draft. Shared previews
 // stay isolated until adoption. The Humanoid controller uses the fitted foot contacts.
 // An export draws only while its own `out` is current. Leaving the sheet or stopping replaces it.
@@ -257,7 +257,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
           out.kind===2 ? null : h("dd",{class:"tf-fur"},
             ...["lilToon のみ","lilToon ＋ UAM Fleece"].map((title,i)=>h("label",{},
               h("input",{type:"radio",name:"tf-fur",checked:useFleece===!!i,onchange:()=>{useFleece=!!i;}}),title)),
-            h("small",{},"長毛の四足版に自動適用（Built-in 専用）。人型本体と短毛は lilToon のみです。")),
+            h("small",{},"長毛の四足版・人型（VRChat PC Good 枠内）に自動適用（Built-in 専用）。短毛は lilToon のみです。")),
           out.kind===2 ? h("dt",{},"VRM の毛色") : null,
           out.kind===2 ? h("dd",{class:"tf-tones"},
             h("label",{},h("input",{type:"checkbox",checked:!originalTones,onchange:e=>{originalTones=!e.target.checked;}}),"白飛びを抑える"),
