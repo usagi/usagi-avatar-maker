@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/Code_License-MIT-5c568c?style=flat-square&labelColor=232146)](LICENSE)
 [![Tech](https://img.shields.io/badge/Rust%2FWASM-WebGPU-5c568c?style=flat-square&labelColor=232146)](https://usagi-avatar-maker.usagi.network/)
 
-[**▶ アプリを開く / Open the Maker**](https://usagi-avatar-maker.usagi.network/) ｜ [日本語](#日本語) ｜ [English](#english)
+[**▶ アプリを開く / Open the Maker**](https://usagi-avatar-maker.usagi.network/) ｜ [取扱説明書 (JA)](docs/manual.ja.md) ｜ [User Manual (EN)](docs/manual.en.md) ｜ [日本語](#日本語) ｜ [English](#english)
 
 <a href="https://usagi-avatar-maker.usagi.network/">
   <img src="docs/media/og-ja.webp" alt="うさぎアバターメーカー / Usagi Avatar Maker" width="840">
@@ -27,6 +27,7 @@
 初回はブラウザーの言語に合わせて日本語または英語で開きます（画面上部からいつでも切替可能）。
 
 - **アプリを開く（WebGPU 対応ブラウザー）**: https://usagi-avatar-maker.usagi.network/
+- **取扱説明書（3 ステップ・FAQ）**: [docs/manual.ja.md](docs/manual.ja.md)
 - **公式紹介・遊び方**: https://usagi.network/software/usagi-avatar-maker/
 - **アバター利用条件**: https://usagi.network/software/usagi-avatar-maker/terms/
 - **法人・団体向けプレミアムライセンス**: [案内](https://usagi.network/software/usagi-avatar-maker/#premium) ｜ [BOOTH](https://usagi-network.booth.pm/items/9466284)
@@ -44,25 +45,25 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 | ![しぐさを止めて撮影できるフォトスタジオ](docs/media/ja-03-studio.webp) | ![UnityとVRM 1.0の書き出し画面](docs/media/ja-04-export.webp) |
 
 - **一羽を作って、また会う**: 9種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影できます。
-- **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、残したい一羽ごとに設計図を保存してください（写真は別途 PNG で保存）。共有リンクには一羽の名前や造形が含まれます。
+- **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（写真原本と履歴をまとめて移行）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
 
 ### Unity / VRM 1.0 で使う
 
-#### Unity（四足版・人型版）
-先に Unity プロジェクトへ **lilToon** を導入してください。メーカーの「保存・共有」で四足版または人型版を選び、「次へ」で被毛を選択します。
+#### Unity（四足版・人型版・VRChat）
+先に Unity プロジェクトへ **lilToon**（VRChat 用に自動セットアップする場合は **VRChat Avatars SDK 3.x** も）を導入してください。メーカーの「この子を渡す」で四足版または人型版を選び、「次へ」で被毛を選択します。
 
 - **lilToon のみ**（標準）
-- **lilToon ＋ UAM Fleece**（長毛の四足版に毛束を追加／Built-in Render Pipeline 専用。人型を選んだ場合は同梱の四足版に適用）
+- **lilToon ＋ UAM Fleece**（長毛の四足版・人型版に毛束を追加／人型版は VRChat PC `Good` 枠内・Built-in Render Pipeline 専用。短毛は `lilToon` のみ）
 
-保存した `.unitypackage` の中身をすべてインポートすると `RabbitRig/Rabbit.prefab` が生成されます（UAM Fleece の追加インストールは不要）。
+保存した `.unitypackage` の中身をすべてインポートすると `RabbitRig/Rabbit.prefab`（人型選択時は `HumanoidRig/Rabbit.prefab`、VRChat SDK 3.x 検出時は **`HumanoidRig/VRChat.prefab`** も）が自動生成されます。
 
 <details>
 <summary>検証環境とセットアップ詳細（Unity / VRM 1.0）</summary>
 
-- **Unity 検証環境**: Unity 2022.3.22f1 / Built-in Render Pipeline / lilToon 2.3.4
+- **Unity 検証環境**: Unity 2022.3.22f1 / Built-in Render Pipeline / lilToon 2.3.4 / VRChat Avatars SDK 3.10.6
 - **しぐさ8種**: 同梱の `RabbitRig/Rabbit.prefab` 用です。
-- **人型版（`HumanoidRig/Rabbit.prefab`）**: 再生中に Animator の Parameters で `Sit` をオンにすると座り、オフにすると立ちます。付属の座り・立ちクリップを別コントローラーで使う場合も、各ステートの **Foot IK はオフ** にしてください。
-- **VRM 1.0**: 立ち姿で書き出し、毛並みを色と形で表現します。初期設定は元の毛色で書き出します。使用するアプリで白い毛の陰影が飛ぶ場合は「**白飛びを抑える**」をオンにしてください（設計図やアプリ内の毛色は変わりません）。
+- **人型版（`HumanoidRig/Rabbit.prefab` / `VRChat.prefab`）**: `VRChat.prefab` には `VRCAvatarDescriptor`・耳と尾の `VRCPhysBone`・`Sit` / `Sniff` / `Close Eyes` メニュー（FX 2 レイヤー・テクスチャ圧縮＋ストリーミング設定済み）が含まれます。付属の座り・立ちクリップを別コントローラーで使う場合も、各ステートの **Foot IK はオフ** にしてください。
+- **VRM 1.0**: 立ち姿で書き出し、可逆 PNG 圧縮・サムネイル埋込・耳と尾の `VRMC_springBone`・表情プリセット（`blink` / `blinkLeft` / `blinkRight`、`aa`/`ih`/`ou`/`ee`/`oh`、`neutral`/`happy`/`relaxed`/`surprised`、カスタム `lip`/`nostril`）に対応しています。使用するアプリで白い毛の陰影が飛ぶ場合は「**白飛びを抑える**」をオンにしてください（設計図やアプリ内の毛色は変わりません）。
 
 </details>
 
@@ -111,6 +112,7 @@ Create a custom 3D rabbit avatar directly in your browser using nine real lagomo
 The studio opens in Japanese for Japanese browsers and English otherwise. Use the language menu at the top to switch anytime without losing your place (shared links do not change the recipient's language).
 
 - **Open the Maker (WebGPU browser)**: https://usagi-avatar-maker.usagi.network/
+- **User Manual (3-step guide & FAQ)**: [docs/manual.en.md](docs/manual.en.md)
 - **Official Guide**: https://usagi.network/software/usagi-avatar-maker/en/
 - **Avatar Terms of Use (EN reference)**: https://usagi.network/software/usagi-avatar-maker/en/terms/
 - **Premium License (for organizations)**: [Overview](https://usagi.network/software/usagi-avatar-maker/en/#premium) · [BOOTH (Japanese listing)](https://usagi-network.booth.pm/items/9466284)
@@ -130,22 +132,22 @@ The studio opens in Japanese for Japanese browsers and English otherwise. Use th
 | ![Photo studio capturing ear wash motion](docs/media/en-03-studio.webp) | ![Unity and VRM 1.0 export modal](docs/media/en-04-export.webp) |
 
 - **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits.
-- **Local-first storage**: Albums and saved looks live locally in your browser. Export a design file via Share before clearing site data or switching devices (save photos separately as PNGs). Shared links include the design, name, and any creator/contact info you enter.
+- **Local-first storage**: Albums and saved looks live locally in your browser. Use **album ZIP backup & restore** to move your full photo history and rabbits across browsers/devices, or export a single-rabbit design file via Share. Shared links include the design, name, and any creator/contact info you enter.
 
 ### Unity & VRM 1.0 Export
 
-Install **lilToon** in your Unity project first. Under **Share**, pick quadruped or humanoid, then choose fur rendering:
+Install **lilToon** in your Unity project first (plus **VRChat Avatars SDK 3.x** if you want automatic VRChat setup). Under **Share**, pick quadruped or humanoid, then choose fur rendering:
 
 - **lilToon only** (default)
-- **lilToon + UAM Fleece** (adds fur tufts to long-haired quadrupeds in Built-in Render Pipeline; in the humanoid package it applies to the included quadruped only — no separate Fleece installation needed)
+- **lilToon + UAM Fleece** (adds fur tufts to long-haired quadrupeds and Humanoid avatars within VRChat's PC `Good` limit, Built-in Render Pipeline only — no separate Fleece installation needed)
 
 <details>
 <summary>Tested Unity environment & VRM 1.0 notes</summary>
 
-- **Tested environment**: Unity 2022.3.22f1, Built-in Render Pipeline, lilToon 2.3.4.
+- **Tested environment**: Unity 2022.3.22f1, Built-in Render Pipeline, lilToon 2.3.4, VRChat Avatars SDK 3.10.6.
 - **Quadruped (`RabbitRig/Rabbit.prefab`)**: Supports all 8 included motions.
-- **Humanoid (`HumanoidRig/Rabbit.prefab`)**: Toggle `Sit` in Animator Parameters during playback. Keep **Foot IK off** when reusing the included sit/stand clips in another controller.
-- **VRM 1.0**: Exports an upright rabbit with fur represented by shape and color. Original colors are the default; enable **Protect highlights** if white fur loses detail in your viewer (affects exported textures only).
+- **Humanoid (`HumanoidRig/Rabbit.prefab` / `VRChat.prefab`)**: Toggle `Sit` in Animator Parameters during playback. When VRChat Avatars SDK 3.x is detected, `HumanoidRig/VRChat.prefab` is auto-built with `VRCAvatarDescriptor`, ear/tail `VRCPhysBone`, `Sit` / `Sniff` / `Close Eyes` menu toggles (2-layer FX), and compressed streaming textures. Keep **Foot IK off** when reusing the included sit/stand clips in another controller.
+- **VRM 1.0**: Exports an upright rabbit with lossless PNG compression, an embedded thumbnail, `VRMC_springBone` for ears and tail, and expressions (`blink` / `blinkLeft` / `blinkRight`, lip-sync `aa`/`ih`/`ou`/`ee`/`oh`, `neutral`/`happy`/`relaxed`/`surprised`, plus custom `lip`/`nostril`). Original colors are the default; enable **Protect highlights** if white fur loses detail in your viewer (affects exported textures only).
 
 </details>
 
