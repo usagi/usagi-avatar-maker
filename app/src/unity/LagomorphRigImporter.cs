@@ -903,7 +903,7 @@ namespace UsagiNetwork.Lagomorphs
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) { Debug.LogError("Missing texture: " + path); return; }
             var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (importer.textureShape != TextureImporterShape.Texture2D || importer.textureType != type || importer.sRGBTexture != colour || importer.wrapMode != TextureWrapMode.Clamp || importer.maxTextureSize != 2048 || importer.textureCompression != TextureImporterCompression.Compressed || !importer.streamingMipmaps)
+            if (importer.textureShape != TextureImporterShape.Texture2D || importer.textureType != type || importer.sRGBTexture != colour || importer.wrapMode != TextureWrapMode.Clamp || importer.maxTextureSize != 2048 || importer.textureCompression != TextureImporterCompression.Compressed || !importer.streamingMipmaps || importer.mipmapFilter != TextureImporterMipFilter.KaiserFilter)
             {
                 importer.textureType = type;
                 importer.textureShape = TextureImporterShape.Texture2D;
@@ -913,6 +913,7 @@ namespace UsagiNetwork.Lagomorphs
                 importer.alphaSource = TextureImporterAlphaSource.None;
                 importer.mipmapEnabled = true;
                 importer.streamingMipmaps = true;
+                importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
                 importer.textureCompression = TextureImporterCompression.Compressed;
                 importer.SaveAndReimport();
             }

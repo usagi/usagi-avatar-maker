@@ -160,6 +160,15 @@ namespace UsagiNetwork.Lagomorphs
             tc.trackingRightHand = limb;
         }
 
+        static AnimationClip BuildActionIdleClip(string path)
+        {
+            string assetPath = Beside(path, "VRChat Action Idle.anim");
+            var clip = new AnimationClip { name = "VRChat Action Idle" };
+            // One inert curve avoids VRChat SDK's Write Defaults OFF + empty clip warning.
+            clip.SetCurve("_UAM_ActionIdle", typeof(GameObject), "m_IsActive", AnimationCurve.Constant(0f, 1f / 60f, 0f));
+            return RigImporter.Save(clip, assetPath);
+        }
+
         static AnimatorController BuildActionController(string path, AnimationClip[] sitClips)
         {
             string assetPath = Beside(path, "VRChat Action.controller");
@@ -170,6 +179,7 @@ namespace UsagiNetwork.Lagomorphs
             var sm = controller.layers[0].stateMachine;
 
             var idle = sm.AddState("Idle", new Vector3(260, 0, 0));
+            idle.motion = BuildActionIdleClip(path);
             idle.writeDefaultValues = false;
             var idleBlend = idle.AddStateMachineBehaviour<VRCPlayableLayerControl>();
             idleBlend.layer = VRC_PlayableLayerControl.BlendableLayer.Action;
