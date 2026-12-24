@@ -3,6 +3,7 @@
 // preview of the shaped surface or for the file; the answers carry the same id. Before each
 // step that takes seconds a message names it, so the screen can say what is going on.
 import { compressUnity } from "./unity-compression.js";
+import { compressVrm } from "./vrm-compression.js";
 import { termsUrl } from "./avatar-terms.js";
 import init, { ExportJob } from "./pkg/usagi_study.js";
 
@@ -37,8 +38,9 @@ onmessage = async ({ data }) => {
       return;
     }
     postMessage({ id, phase: "pack" });
-    let bytes = job.pack(data.kind, data.name, data.author, data.code, data.terms, termsUrl, !!data.fleece, !!data.originalTones);
+    let bytes = job.pack(data.kind, data.name, data.author, data.code, data.terms, termsUrl, !!data.fleece, !!data.originalTones, data.thumbnail);
     if (data.kind !== 2) bytes = await compressUnity(bytes);
+    else bytes = await compressVrm(bytes);
     postMessage({ id, done: bytes }, [bytes.buffer]);
   } catch (error) {
     postMessage({ id, error: String(error?.message ?? error) });

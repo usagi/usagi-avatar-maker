@@ -136,3 +136,16 @@ test("only VRM writes may bypass highlight protection",async()=>{
     await file;
   }
 });
+
+test("only VRM writes carry thumbnail bytes",async()=>{
+  const log=Object.assign([],{workers:[]}),client=exporter(fakeWorker(log));
+  const thumb=new Uint8Array([0x89,0x50,0x4e,0x47]);
+  for(const kind of [2,1,0]){
+    const file=client.write([1],kind,{thumbnail:thumb});
+    const message=log.at(-1);
+    assert.equal(message.thumbnail===thumb,kind===2);
+    assert.equal(message.thumbnail===undefined,kind!==2);
+    log.workers.at(-1).onmessage({data:{id:message.id,done:"ok"}});
+    await file;
+  }
+});

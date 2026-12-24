@@ -27,7 +27,7 @@ export const KINDS = [
   { icon: "person", beta:false, title: "人の動きで動かす", detail: "Unity 用。立ち姿で、人型アバターとして動く。しぐさ8種付きの四足版も同梱", chips: ["立ち姿", "毛は Unity で付く（lilToon）"], format: "Unity の Humanoid",
     suffix: "-humanoid.unitypackage", seconds: 25, size: "約 15 MB", place: "Unity", next: unitySteps("HumanoidRig / Rabbit.prefab", "再生中に Animator の Parameters で Sit をオンにすると座り、オフにすると立ちます。付属の立ち座りには Foot IK を使いません。しぐさ8種は RabbitRig / Rabbit.prefab で再生します。") },
   { icon: "cube", beta:false, title: "VRM 対応アプリで使う", detail: "立ち姿。毛は色と形だけになる", chips: ["立ち姿", "毛は色と形だけ"], format: "VRM 1.0",
-    suffix: ".vrm", seconds: 15, size: "約 26 MB", place: "VRM 対応アプリ", next: ["VRM 1.0 に対応したアプリを開く", "保存したファイルを読み込む"] },
+    suffix: ".vrm", seconds: 15, size: "約 8 MB", place: "VRM 対応アプリ", next: ["VRM 1.0 に対応したアプリを開く", "保存したファイルを読み込む"] },
 ];
 const PHASES = [["shape", "形を作る", 8], ["paint", "毛並みを描く", 42], ["pack", "包む", 88]];
 /** Short names of the coats, by id (avatar-data.js `coatIds`). */
@@ -77,7 +77,7 @@ const link = (label, onclick) => h("button", { type: "button", class: "inline", 
  * what to tell the person. `onEnter(mode)` hears every change of mode. `hasView()` is false once
  * the 3D view has failed to start.
  */
-export function mountTransfer({ page, stage, sheet, tabs, identity, coat, exportState, exporter, followCamera, currentCode, terms, stageImage, tryOn, showTerms, copyLink, saveDesign, hasView = () => true, onIdentity = () => {}, onEnter = () => {} }) {
+export function mountTransfer({ page, stage, sheet, tabs, identity, coat, exportState, exporter, followCamera, currentCode, terms, stageImage, vrmThumbnail, tryOn, showTerms, copyLink, saveDesign, hasView = () => true, onIdentity = () => {}, onEnter = () => {} }) {
   const tag = h("div", { class: "tf-tag" }), chips = h("div", { class: "tf-chips" }), inset = h("figure", { class: "tf-inset", hidden: true });
   const surfaceCanvas = h("canvas", { class: "tf-surface", hidden: true, "aria-label": "書き出される立ち姿" }), wait = h("p", { class: "tf-wait", hidden: true });
   stage.append(surfaceCanvas, wait, tag, chips, inset);
@@ -188,8 +188,9 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     drawOut();
     try {
       const state = await exportState(), code = await currentCode();
+      const thumbnail = kind === 2 && vrmThumbnail ? await vrmThumbnail() : undefined;
       if (out !== job) return;
-      const bytes = await exporter.write(state, kind, { name, author, code, terms, fleece, originalTones }, phase => { if (out === job) { job.phase = phase; drawOut(); } });
+      const bytes = await exporter.write(state, kind, { name, author, code, terms, fleece, originalTones, thumbnail }, phase => { if (out === job) { job.phase = phase; drawOut(); } });
       if (out !== job) return;
       out = { step: "done", kind, saved: { url: URL.createObjectURL(new Blob([bytes])), file: fileStem(name) + (fleece ? "-fleece" : kind===2 && originalTones ? "-original" : "") + KINDS[kind].suffix, size: bytes.length } };
       drawOut();

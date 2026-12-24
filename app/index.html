@@ -537,12 +537,26 @@ try{
    picture.getContext("2d").drawImage(source,(picture.width-source.width*scale)/2,(picture.height-source.height*scale)/2,source.width*scale,source.height*scale);
    return picture;
  }
+ // Center-cropped 512x512 square PNG for VRMC_vrm.meta.thumbnailImage.
+ async function vrmThumbnail(){
+   draw();
+   if(renderer){
+     const blob=await renderer.capture("vrmThumbnail");
+     return new Uint8Array(await blob.arrayBuffer());
+   }
+   const source=canvases[0],picture=document.createElement("canvas");picture.width=512;picture.height=512;
+   const side=Math.min(source.width,source.height);
+   const sx=Math.max(0,(source.width-side)/2),sy=Math.max(0,(source.height-side)/2);
+   picture.getContext("2d").drawImage(source,sx,sy,side,side,0,0,512,512);
+   const blob=await new Promise((resolve,reject)=>picture.toBlob(b=>b?resolve(b):reject(Error("thumbnail encode failed")),"image/png"));
+   return new Uint8Array(await blob.arrayBuffer());
+ }
  // The atelier: the sheet beside the rabbit, and the ways of looking at it on the rabbit.
  let atelier=null;
  const transfer=mountTransfer({onIdentity:()=>atelier?.saveIdentity(),followCamera:fn=>{coatCamera=fn;if(fn)draw()},onEnter:(mode,adopted)=>{if(mode==="make")atelier?.sync(adopted);else atelier?.leaveStudio()},copyLink:recipe.copyLink,saveDesign:recipe.saveFile,page:document.body,stage:canvases[0].parentElement,sheet:document.querySelector("#transfer"),
    tabs:{make:document.querySelector("#tabMake"),out:document.querySelector("#tabOut"),in:document.querySelector("#tabIn")},
    identity:recipe.identity,coat:()=>recipe.currentAvatar().recipe.coat,exportState:()=>views[0].export_state(),exporter,
-   currentCode:recipe.currentCode,terms:usageTerms,hasView:()=>!viewFailed,stageImage,tryOn:recipe.tryOn,showTerms});
+   currentCode:recipe.currentCode,terms:usageTerms,hasView:()=>!viewFailed,stageImage,vrmThumbnail,tryOn:recipe.tryOn,showTerms});
  atelier=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,
    look:{borrowCamera,
      specimenCoat(design){views[0].set_coat_choice(readRecipe(design).choice);draw()},

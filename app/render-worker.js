@@ -59,6 +59,14 @@ async function run({op,args}){
    target.getContext("2d").drawImage(canvas,(380-w)/2,(236-h)/2,w,h);
    return target.transferToImageBitmap();
  }
+ case "vrmThumbnail":{
+   draw(args[0]);
+   const side=Math.min(canvas.width,canvas.height);
+   const sx=Math.max(0,(canvas.width-side)/2),sy=Math.max(0,(canvas.height-side)/2);
+   const target=new OffscreenCanvas(512,512);
+   target.getContext("2d").drawImage(canvas,sx,sy,side,side,0,0,512,512);
+   return target.convertToBlob({type:"image/png"});
+ }
  case "needs_skin":return view.needs_skin(args[0]);
  case "install_skin":{
    const [row,bytes,capture]=args;
