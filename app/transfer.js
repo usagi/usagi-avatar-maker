@@ -18,6 +18,7 @@ import { species } from "./species.js";
 import { codeFromFile } from "./avatar-file.js";
 import { Stopped } from "./export-client.js";
 import { mountSurfacePreview } from "./surface-preview.js";
+import { setMessage } from "./messages.js";
 
 const unitySteps = (prefab, motion) => ["プロジェクトに lilToon を入れる", "保存したファイルを Unity の画面へドラッグする", `Assets / Lagomorphs 内の ${prefab} をシーンへ置く`, motion];
 export const KINDS = [
@@ -222,14 +223,21 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
       h("div", { class: "go" }, button("設計図だけ保存", "main", lightly(()=>saveDesign())), button("リンクをコピー", "", lightly(copyLink))),
       h("small", {}, "名前・作者・連絡先も含まれます。"), light, manual,
       h("button",{type:"button",class:"terms",onclick:showTerms},"このうさぎの利用条件　第"+termsVersion+"版"));
+    const saveGuide = () => h("section", { class: "save-guide" },
+      setMessage(h("h3"), "save.guide.title"),
+      h("dl", {},
+        ...["design", "link", "photo", "backup"].flatMap(id => [
+          setMessage(h("dt"), `save.${id}.label`),
+          setMessage(h("dd"), `save.${id}.summary`),
+        ])));
     comparison.hidden=out.kind!==0;
     if (!hasView()) {
-      sheet.replaceChildren(h("h2", {}, "保存・共有"), designCard(),
+      sheet.replaceChildren(h("h2", {}, "保存・共有"), designCard(), saveGuide(),
         h("p", { class: "quiet" }, "3Dモデルの書き出しには、3D表示が必要です。"),
         h("div", { class: "go" }, button("アトリエに戻る", "quiet", () => enter("make"))));
     } else if (out.step === 1) {
       sheet.replaceChildren(h("h2", {}, "保存・共有"),
-        designCard(),
+        designCard(), saveGuide(),
         h("h3", {}, "3Dモデルを書き出す"),
         h("p",{class:"quiet"},"Unity（lilToon）では毛並みや陰影が変わります。VRMでは毛束を再現しません。"),
         step("now", 1, "どこで使いますか", h("div", { role: "radiogroup", "aria-label": "どこで使いますか" }, ...KINDS.map((k, i) =>

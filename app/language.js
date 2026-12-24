@@ -3,6 +3,7 @@
 // reruns the recipe, recreates controls or interrupts a gesture or worker.
 import {english} from "./english.js";
 import {usageTerms,englishTerms,termsVersion} from "./avatar-terms.js";
+import {formatMessage} from "./messages.js";
 
 const word = s => Object.hasOwn(english,s) ? english[s] : s;
 const catalog = Object.keys(english).filter(s=>s.length>1 && !s.startsWith("の")).sort((a,b)=>b.length-a.length);
@@ -72,9 +73,21 @@ export function mountLanguage(officialPage) {
   const root=document.documentElement, picker=document.querySelector('#language');
   const key='uam.language.v1';
   const labels=new WeakMap(),attrs=['title','aria-label','placeholder','alt','aria-valuetext'];
+  const observedAttrs=[...attrs,'data-i18n-key','data-i18n-args'];
   const skip='script,style,textarea,[translate=no],#viewTools,#recipe';
   let en=false;
   const dates=new Map();
+  function renderKeyed(el){
+    const key=el.getAttribute('data-i18n-key');
+    if(!key)return;
+    let args={};
+    const raw=el.getAttribute('data-i18n-args');
+    if(raw){
+      try{args=JSON.parse(raw);}catch{args={};}
+    }
+    const next=formatMessage(en?'en':'ja',key,args);
+    if(el.textContent!==next)el.textContent=next;
+  }
   function dateText(node){
     const style=node.dataset.date;
     const key=root.lang+style;
@@ -97,8 +110,13 @@ export function mountLanguage(officialPage) {
   }
   function visit(node){
     if(node.nodeType===3){
-      if(!node.parentElement?.closest(skip))label(node,'',node.data);
+      if(!node.parentElement?.closest(skip)&&!node.parentElement?.closest('[data-i18n-key]'))label(node,'',node.data);
     }else if(node.nodeType===1&&!node.closest(skip)){
+      if(node.hasAttribute('data-i18n-key')){
+        for(const attr of attrs)if(node.hasAttribute(attr))label(node,attr,node.getAttribute(attr));
+        renderKeyed(node);
+        return;
+      }
       if(node.matches('time[data-date]')){
         node.textContent=dateText(node);
         return;
@@ -110,7 +128,9 @@ export function mountLanguage(officialPage) {
   const observer=new MutationObserver(records=>{
     for(const r of records){
       if(r.type==='attributes'){
-        if(!r.target.closest(skip))label(r.target,r.attributeName,r.target.getAttribute(r.attributeName));
+        if(r.target.closest(skip))continue;
+        if(r.attributeName==='data-i18n-key'||r.attributeName==='data-i18n-args')renderKeyed(r.target);
+        else label(r.target,r.attributeName,r.target.getAttribute(r.attributeName));
       }else if(r.type==='characterData')visit(r.target);
       else for(const child of r.addedNodes)visit(child);
     }
@@ -134,7 +154,7 @@ export function mountLanguage(officialPage) {
     document.querySelector('#termsBody pre').textContent=body;
     text.href='data:text/plain;charset=utf-8,'+encodeURIComponent(body);
     text.download='usagi-terms-'+termsVersion+(en?'-en':'')+'.txt';
-    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:observedAttrs});
   }
   picker.value=root.lang;
   picker.onchange=()=>{

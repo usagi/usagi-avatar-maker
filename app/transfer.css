@@ -117,6 +117,13 @@ canvas.tf-coat{pointer-events:none;width:100%;background:#555669}
 #transfer .tf-beta{display:inline-block;vertical-align:middle;letter-spacing:.08em;font:600 12px system-ui;
  border:1px solid currentColor;border-radius:9px;padding:1px 7px;color:var(--accent)}
 
+#transfer .save-guide{margin:2px 0 12px;padding:10px 12px;border-top:1px solid var(--un-boundary,#36503f);border-bottom:1px solid var(--un-boundary,#36503f);font-size:12.5px}
+#transfer .save-guide h3{margin:0 0 6px;font:600 13px/1.4 "Yu Gothic UI",system-ui,sans-serif;color:var(--muted)}
+#transfer .save-guide dl{grid-template-columns:minmax(7.5em,9.8em) minmax(0,1fr);gap:5px 10px;font-size:12.5px;line-height:1.45}
+#transfer .save-guide dt{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+#transfer .save-guide dd{color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:460px){#transfer .save-guide dl{grid-template-columns:1fr;gap:1px 0}#transfer .save-guide dd{margin-bottom:5px}}
+
 /* The close action remains reachable when reading a long edition on a phone. */
 dialog.terms{box-sizing:border-box;max-height:85dvh;padding-top:0;overscroll-behavior:contain}
 dialog.terms form{position:sticky;top:0;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 0;border-bottom:1px solid var(--un-boundary)}

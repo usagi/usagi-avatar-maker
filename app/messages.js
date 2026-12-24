@@ -1,0 +1,176 @@
+// Stable-key bilingual catalog for save, share, and album backup flows.
+// Pure ES module with zero external dependencies. Each key maps directly to
+// exact Japanese and English copy so wording edits cannot silently break lookup.
+
+export const MESSAGES = {
+  "save.guide.title": {
+    ja: "保存・共有の使い分け",
+    en: "What gets saved or shared",
+  },
+  "save.design.label": {
+    ja: "設計図（.usagi.json）",
+    en: "Design file (.usagi.json)",
+  },
+  "save.design.summary": {
+    ja: "1羽の造形・毛色・名前・作者・連絡先をファイルに保存します。",
+    en: "Saves one rabbit's shape, coat, name, creator, and contact info.",
+  },
+  "save.link.label": {
+    ja: "共有リンク",
+    en: "Share link",
+  },
+  "save.link.summary": {
+    ja: "1羽の設計図をURLで相手に渡せます（写真は含みません）。",
+    en: "Shares one rabbit's design via URL (no photos included).",
+  },
+  "save.photo.label": {
+    ja: "写真（PNG）",
+    en: "Photo (PNG)",
+  },
+  "save.photo.summary": {
+    ja: "その瞬間の画像を1枚保存します（設計図は含みません）。",
+    en: "Saves a single image of the current pose (no design data).",
+  },
+  "save.backup.label": {
+    ja: "アルバムのバックアップ（予定）",
+    en: "Album backup (planned)",
+  },
+  "save.backup.summary": {
+    ja: "このブラウザーの写真と履歴を別端末へ移す個人用ファイルです。",
+    en: "Personal file to move this browser's photos and history to another device.",
+  },
+  "backup.scope.note": {
+    ja: "写真と履歴はこのブラウザーだけに保存されます。候補と編集中の一羽は別保存です。",
+    en: "Photos and history stay in this browser only. Saved looks and the active draft are stored separately.",
+  },
+  "backup.count.zero": {
+    ja: "アルバムに写真はまだありません。",
+    en: "No photos in the album yet.",
+  },
+  "backup.count.one": {
+    ja: "1羽・1枚の写真をこのブラウザーに保存しています。",
+    en: "1 rabbit and 1 photo stored in this browser.",
+  },
+  "backup.count.oneRabbit": {
+    ja: "1羽・%{photos}枚の写真をこのブラウザーに保存しています。",
+    en: "1 rabbit and %{photos} photos stored in this browser.",
+  },
+  "backup.count.many": {
+    ja: "%{rabbits}羽・%{photos}枚の写真をこのブラウザーに保存しています。",
+    en: "%{rabbits} rabbits and %{photos} photos stored in this browser.",
+  },
+  "backup.confirm.summary": {
+    ja: "新規 %{added}件・重複 %{skipped}件・競合 %{conflicts}件（既存の子は上書きしません）",
+    en: "New: %{added}, duplicates: %{skipped}, conflicts: %{conflicts} (existing rabbits are never overwritten).",
+  },
+  "backup.error.quota": {
+    ja: "保存容量が足りません。元のデータは残っています。",
+    en: "Not enough storage space. Existing data was left untouched.",
+  },
+  "backup.error.corrupt": {
+    ja: "ファイルが壊れているため読み込みを止めました。元のデータは残っています。",
+    en: "File is corrupted; import stopped. Existing data was left untouched.",
+  },
+  "backup.error.version": {
+    ja: "未対応のバックアップ版（v%{version}）のため読み込みを止めました。",
+    en: "Unsupported backup version (v%{version}); import stopped.",
+  },
+  "backup.done.restore": {
+    ja: "%{name} を含む %{photos}枚を追加しました。",
+    en: "Added %{photos} photos including %{name}.",
+  },
+};
+
+export const MESSAGE_KEYS = Object.freeze(Object.keys(MESSAGES));
+
+const PLACEHOLDER_NAME = /^[a-zA-Z0-9_]+$/;
+
+export function extractPlaceholders(text) {
+  if (typeof text !== "string") throw new Error("Message text must be a string");
+  const found = new Set();
+  let rest = text;
+  while (true) {
+    const start = rest.indexOf("%{");
+    if (start < 0) break;
+    const end = rest.indexOf("}", start + 2);
+    if (end < 0) throw new Error(`Unterminated placeholder in: ${text}`);
+    const name = rest.slice(start + 2, end);
+    if (!PLACEHOLDER_NAME.test(name)) throw new Error(`Invalid placeholder "%{${name}}" in: ${text}`);
+    found.add(name);
+    rest = rest.slice(end + 1);
+  }
+  return [...found].sort();
+}
+
+function sameList(a, b) {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+/**
+ * Validate either an object map (`{ key: { ja, en } }`) or an array of entries
+ * (`[[key, { ja, en }], ...]`) so duplicate keys can also be rejected.
+ */
+export function validateCatalog(catalog, knownKeys = MESSAGE_KEYS, callSiteKeys = []) {
+  const known = new Set(knownKeys);
+  const seen = new Set();
+  const entries = Array.isArray(catalog) ? catalog : Object.entries(catalog);
+  if (!entries.length) throw new Error("Empty catalog");
+
+  for (const [key, entry] of entries) {
+    if (!key || typeof key !== "string") throw new Error("Empty or invalid key");
+    if (seen.has(key)) throw new Error(`Duplicate key: ${key}`);
+    seen.add(key);
+    if (!known.has(key)) throw new Error(`Unknown/extra key: ${key}`);
+    if (!entry || typeof entry !== "object") throw new Error(`Missing locale object for: ${key}`);
+    if (typeof entry.ja !== "string" || !entry.ja.trim()) throw new Error(`Missing ja translation: ${key}`);
+    if (typeof entry.en !== "string" || !entry.en.trim()) throw new Error(`Missing en translation: ${key}`);
+    const jaVars = extractPlaceholders(entry.ja);
+    const enVars = extractPlaceholders(entry.en);
+    if (!sameList(jaVars, enVars)) {
+      throw new Error(`Placeholder mismatch for ${key}: ja=[${jaVars}] en=[${enVars}]`);
+    }
+  }
+
+  for (const key of known) {
+    if (!seen.has(key)) throw new Error(`Missing key in catalog: ${key}`);
+  }
+  for (const id of callSiteKeys) {
+    if (!known.has(id) || !seen.has(id)) throw new Error(`Unknown call-site key: ${id}`);
+  }
+  return { count: seen.size };
+}
+
+/** Single-pass placeholder substitution: values containing `%{...}` are never re-expanded. */
+export function formatMessage(locale, key, args = {}, catalog = MESSAGES) {
+  if (!Object.hasOwn(catalog, key)) throw new Error(`Unknown message key: ${key}`);
+  const entry = catalog[key];
+  const lang = locale === "en" ? "en" : "ja";
+  const template = entry[lang];
+  if (typeof template !== "string") throw new Error(`Missing ${lang} text for: ${key}`);
+  const expected = extractPlaceholders(template);
+  const provided = Object.keys(args).sort();
+  for (const name of expected) {
+    if (!Object.hasOwn(args, name)) throw new Error(`Missing arg "${name}" for key: ${key}`);
+  }
+  for (const name of provided) {
+    if (!expected.includes(name)) throw new Error(`Unexpected arg "${name}" for key: ${key}`);
+  }
+  return template.replace(/%\{([a-zA-Z0-9_]+)\}/g, (_, name) => String(args[name]));
+}
+
+export function albumCountMessage(rabbits, photos) {
+  if (photos <= 0 || rabbits <= 0) return { key: "backup.count.zero", args: {} };
+  if (rabbits === 1 && photos === 1) return { key: "backup.count.one", args: {} };
+  if (rabbits === 1) return { key: "backup.count.oneRabbit", args: { photos } };
+  return { key: "backup.count.many", args: { rabbits, photos } };
+}
+
+export function setMessage(node, key, args = {}) {
+  const hasArgs = args && Object.keys(args).length > 0;
+  node.setAttribute("data-i18n-key", key);
+  if (hasArgs) node.setAttribute("data-i18n-args", JSON.stringify(args));
+  else node.removeAttribute("data-i18n-args");
+  const lang = typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "ja";
+  node.textContent = formatMessage(lang, key, hasArgs ? args : {});
+  return node;
+}

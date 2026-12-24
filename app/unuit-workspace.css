@@ -1,0 +1,77 @@
+/* UNUIT 2.0 · web/theme-workspace.css
+MIT License
+
+Copyright (c) 2026 usagi / USAGI.NETWORK
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+/* Source SHA-256: 5db8c0111a21af58cfef79c252b53e4dc5719e504c59b3ddff82bb9eaef8e51e */
+/* UNArtDesign 1.1. Opt in on bordered text controls, command groups and notices.
+   The host owns layout, accessible names, message severity and command order. */
+:is([data-un-theme="annular-eclipse"], [data-un-theme="midnight-sun"], [data-un-theme="lunar-eclipse"]) {
+  & :is(input, textarea, select).un-editor {
+    color: var(--un-text);
+    background-color: var(--un-surface);
+    border-color: var(--un-boundary);
+    caret-color: currentColor;
+
+    &::placeholder { color: var(--un-secondary); opacity: 1; }
+    &:enabled:hover { border-color: var(--un-secondary); }
+    &[aria-invalid="true"]:enabled { border-color: var(--un-invalid, currentColor); }
+  }
+
+  & .un-tools > button:not(.primary, .un-primary, .danger, [aria-pressed]) {
+    color: var(--un-text);
+    border-color: var(--un-boundary);
+    background-color: var(--un-surface);
+
+    &:enabled:hover {
+      background-color: color-mix(in srgb, var(--un-focus) 14%, var(--un-surface));
+      border-color: var(--un-focus);
+    }
+    &:enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
+  }
+
+  & :is(.un-editor, .un-tools > button:not(.primary, .un-primary, .danger, [aria-pressed])) {
+    &:disabled {
+      opacity: 1;
+      color: var(--un-secondary);
+      border-style: dashed;
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--un-focus);
+      outline-offset: 2px;
+    }
+    @media (forced-colors: active) {
+      &:focus-visible { outline-color: Highlight; }
+      &:enabled:active { text-decoration: underline; }
+    }
+  }
+
+  /* Supply a visible symbol and the complete warning in the document. */
+  & .un-warning {
+    overflow-wrap: anywhere;
+    padding-inline-start: var(--un-warning-inset, 0.75em);
+    background-color: color-mix(in srgb, currentColor 6%, var(--un-surface));
+    box-shadow: inset 3px 0 currentColor;
+    &:dir(rtl) { box-shadow: inset -3px 0 currentColor; }
+    @media (forced-colors: active) { outline: 1px solid CanvasText; }
+  }
+}

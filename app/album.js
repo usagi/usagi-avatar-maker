@@ -8,6 +8,7 @@
 // Keep these together in IndexedDB, separate from autosave and comparison slots.
 // Open only on demand. A write is successful only after transaction commit.
 import { readAvatar } from "./avatar-data.js";
+import { setMessage, albumCountMessage } from "./messages.js";
 
 async function pages(mode, run) {
   const db = await new Promise((resolve, reject) => {
@@ -36,7 +37,7 @@ const title = page => page.avatar.name || "名前のない一羽";
 export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, rename, onAlbumChange, showViewing}) {
   let selected=null, reading=null, shelfScroll=0;
   let offset=0, firstPick=null, returnTo=null;
-  const search=h("input",{type:"search","aria-label":"名前で探す",placeholder:"今の名前・前の名前・番号で探す"});
+  const search=h("input",{type:"search",class:"un-editor","aria-label":"名前で探す",placeholder:"今の名前・前の名前・番号で探す"});
   const order=h("select",{"aria-label":"写真の順番"},h("option",{value:"desc"},"新しい順"),h("option",{value:"asc"},"古い順"));
   const tools=h("div",{class:"album-tools",hidden:true},search,order);
   const paging=h("div",{class:"album-pages"});
@@ -56,11 +57,13 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   const library = h("button", {type:"button", class:"btn small", disabled:true, onclick:show}, "アルバム");
   const heading = h("h2", {}, "うちの子のアルバム");
   const status = h("p", {role:"status", class:"note"});
-  const skipped=h("p",{class:"note",role:"status",hidden:true});
+  const skipped=h("p",{class:"note un-warning",role:"status",hidden:true});
+  const countNote = setMessage(h("p", {class:"note album-count", role:"status"}), "backup.count.zero");
+  const scopeNote = setMessage(h("p", {class:"note album-scope"}), "backup.scope.note");
   const print = h("div",{class:"portraits welcome-print"});
   const list = h("div", {class:"portraits"});
   const close = h("button", {type:"button", class:"btn small", onclick:hide}, "編集に戻る");
-  const nameField = h("input",{maxlength:recipe.identity.name.maxLength,placeholder:"あとでつけても大丈夫",
+  const nameField = h("input",{class:"un-editor",maxlength:recipe.identity.name.maxLength,placeholder:"あとでつけても大丈夫",
     oninput:()=>rename(nameField.value)});
   const welcome = h("button",{type:"button",class:"btn main",disabled:true,onclick:()=>{
     openPanel();
@@ -72,7 +75,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   const panel = h("section", {class:"album", hidden:true, "aria-label":"うちの子のアルバム"},
     reader,h("header", {}, heading, close), status, skipped, print, tools,picker,story,
     h("label",{class:"field"},h("span",{},"この子の名前"),nameField),destination,h("div",{class:"album-save"},save,separate),
-    h("p", {class:"note"}, "このブラウザーに保存します。編集しても元の一羽はそのまま。大切な子は「保存・共有」で設計図も残してね。"),
+    countNote, scopeNote,
     tray,list,paging,viewer);
   let revision = 0;
   function finishReading() {
@@ -201,6 +204,8 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       groups.get(id).push(page);
     }
     const entries=[...groups].sort((a,b)=>chronological(b[1].at(-1),a[1].at(-1)));
+    const countMsg=albumCountMessage(entries.length,all.length);
+    setMessage(countNote,countMsg.key,countMsg.args);
     const aliases=new Map(entries.map(([id,photos])=>[id,searchKey("#"+id+" "+[...new Set(photos.map(title))].join(" "))]));
     tools.hidden=all.length<2;
     search.hidden=entries.length<2;
