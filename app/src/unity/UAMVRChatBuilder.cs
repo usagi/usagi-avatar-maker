@@ -29,6 +29,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using VRC.SDK3.Dynamics.PhysBone.Components;
@@ -40,7 +41,29 @@ namespace UsagiNetwork.Lagomorphs
     {
         const float MinBoneLength = 0.005f;
         const float MinShoulderHeight = 0.20f;
+        const float MinColliderRadius = 0.015f;
         const string SitParam = "UAM_Sit";
+        const string SniffParam = "UAM_Sniff";
+        const string EyesClosedParam = "UAM_EyesClosed";
+
+        struct EarSpec
+        {
+            public float Radius;
+            public float Pull;
+            public float Spring;
+            public float Stiffness;
+            public float Gravity;
+            public float Immobile;
+            public float MaxAngleX;
+        }
+
+        static float SegDist(Vector3 p, Vector3 a, Vector3 b)
+        {
+            var ab = b - a;
+            float len2 = ab.sqrMagnitude;
+            float t = len2 < 1e-12f ? 0f : Mathf.Clamp01(Vector3.Dot(p - a, ab) / len2);
+            return Vector3.Distance(p, a + ab * t);
+        }
 
         static string Beside(string path, string name)
         {
@@ -131,17 +154,100 @@ namespace UsagiNetwork.Lagomorphs
             return RigImporter.Save(clip, assetPath);
         }
 
-        static AnimatorController BuildFxController(string path, AnimationClip blinkClip)
+        static AnimationClip BuildEyesClosedClip(string path, SkinnedMeshRenderer skin, Transform rootTf)
+        {
+            string assetPath = Beside(path, "VRChat EyesClosed.anim");
+            var clip = new AnimationClip { name = "VRChat EyesClosed" };
+            string skinPath = AnimationUtility.CalculateTransformPath(skin.transform, rootTf);
+            clip.SetCurve(skinPath, typeof(SkinnedMeshRenderer), "blendShape.blink", AnimationCurve.Constant(0f, 1f / 60f, 100f));
+            return RigImporter.Save(clip, assetPath);
+        }
+
+        static AnimationClip BuildFaceIdleClip(string path, SkinnedMeshRenderer skin, Transform rootTf)
+        {
+            string assetPath = Beside(path, "VRChat Face Idle.anim");
+            var clip = new AnimationClip { name = "VRChat Face Idle" };
+            string skinPath = AnimationUtility.CalculateTransformPath(skin.transform, rootTf);
+            // Key only nostril so VRChat JawFlapBlendShape voice lip-sync on lip stays untouched.
+            clip.SetCurve(skinPath, typeof(SkinnedMeshRenderer), "blendShape.nostril", AnimationCurve.Constant(0f, 1f / 60f, 0f));
+            return RigImporter.Save(clip, assetPath);
+        }
+
+        static AnimationClip BuildSniffClip(string path, SkinnedMeshRenderer skin, Transform rootTf)
+        {
+            string assetPath = Beside(path, "VRChat Sniff.anim");
+            var clip = new AnimationClip { name = "VRChat Sniff" };
+            var curve = new AnimationCurve(
+                new Keyframe(0.00f, 0f),
+                new Keyframe(0.09f, 85f),
+                new Keyframe(0.20f, 15f),
+                new Keyframe(0.32f, 70f),
+                new Keyframe(0.45f, 0f)
+            );
+            string skinPath = AnimationUtility.CalculateTransformPath(skin.transform, rootTf);
+            clip.SetCurve(skinPath, typeof(SkinnedMeshRenderer), "blendShape.nostril", curve);
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            return RigImporter.Save(clip, assetPath);
+        }
+
+        static AnimatorController BuildFxController(string path, AnimationClip blinkClip, AnimationClip eyesClosedClip, AnimationClip faceIdleClip, AnimationClip sniffClip)
         {
             string assetPath = Beside(path, "VRChat FX.controller");
             var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(assetPath);
             if (existing != null) AssetDatabase.DeleteAsset(assetPath);
             var controller = AnimatorController.CreateAnimatorControllerAtPath(assetPath);
-            var sm = controller.layers[0].stateMachine;
-            var state = sm.AddState("AutoBlink", new Vector3(260, 40, 0));
-            state.motion = blinkClip;
-            state.writeDefaultValues = false;
-            sm.defaultState = state;
+            controller.AddParameter(EyesClosedParam, AnimatorControllerParameterType.Bool);
+            controller.AddParameter(SniffParam, AnimatorControllerParameterType.Bool);
+
+            var blinkSm = controller.layers[0].stateMachine;
+            var autoBlink = blinkSm.AddState("AutoBlink", new Vector3(260, 0, 0));
+            autoBlink.motion = blinkClip;
+            autoBlink.writeDefaultValues = false;
+            blinkSm.defaultState = autoBlink;
+
+            var eyesClosed = blinkSm.AddState("EyesClosed", new Vector3(260, 80, 0));
+            eyesClosed.motion = eyesClosedClip;
+            eyesClosed.writeDefaultValues = false;
+
+            var tb1 = autoBlink.AddTransition(eyesClosed);
+            tb1.hasExitTime = false;
+            tb1.duration = 0.08f;
+            tb1.AddCondition(AnimatorConditionMode.If, 0f, EyesClosedParam);
+
+            var tb2 = eyesClosed.AddTransition(autoBlink);
+            tb2.hasExitTime = false;
+            tb2.duration = 0.08f;
+            tb2.AddCondition(AnimatorConditionMode.IfNot, 0f, EyesClosedParam);
+
+            if (faceIdleClip != null && sniffClip != null)
+            {
+                controller.AddLayer("Face");
+                var layers = controller.layers;
+                layers[1].defaultWeight = 1f;
+                controller.layers = layers;
+
+                var faceSm = controller.layers[1].stateMachine;
+                var faceIdle = faceSm.AddState("Idle", new Vector3(260, 0, 0));
+                faceIdle.motion = faceIdleClip;
+                faceIdle.writeDefaultValues = false;
+                faceSm.defaultState = faceIdle;
+
+                var sniff = faceSm.AddState("Sniff", new Vector3(260, 80, 0));
+                sniff.motion = sniffClip;
+                sniff.writeDefaultValues = false;
+
+                var ts1 = faceIdle.AddTransition(sniff);
+                ts1.hasExitTime = false;
+                ts1.duration = 0.06f;
+                ts1.AddCondition(AnimatorConditionMode.If, 0f, SniffParam);
+
+                var ts2 = sniff.AddTransition(faceIdle);
+                ts2.hasExitTime = false;
+                ts2.duration = 0.06f;
+                ts2.AddCondition(AnimatorConditionMode.IfNot, 0f, SniffParam);
+            }
             return controller;
         }
 
@@ -247,6 +353,22 @@ namespace UsagiNetwork.Lagomorphs
                     saved = false,
                     networkSynced = true,
                 },
+                new VRCExpressionParameters.Parameter
+                {
+                    name = SniffParam,
+                    valueType = VRCExpressionParameters.ValueType.Bool,
+                    defaultValue = 0f,
+                    saved = false,
+                    networkSynced = true,
+                },
+                new VRCExpressionParameters.Parameter
+                {
+                    name = EyesClosedParam,
+                    valueType = VRCExpressionParameters.ValueType.Bool,
+                    defaultValue = 0f,
+                    saved = false,
+                    networkSynced = true,
+                },
             };
             return RigImporter.Save(paramsAsset, assetPath);
         }
@@ -264,38 +386,138 @@ namespace UsagiNetwork.Lagomorphs
                     parameter = new VRCExpressionsMenu.Control.Parameter { name = SitParam },
                     value = 1f,
                 },
+                new VRCExpressionsMenu.Control
+                {
+                    name = "Sniff",
+                    type = VRCExpressionsMenu.Control.ControlType.Toggle,
+                    parameter = new VRCExpressionsMenu.Control.Parameter { name = SniffParam },
+                    value = 1f,
+                },
+                new VRCExpressionsMenu.Control
+                {
+                    name = "Close Eyes",
+                    type = VRCExpressionsMenu.Control.ControlType.Toggle,
+                    parameter = new VRCExpressionsMenu.Control.Parameter { name = EyesClosedParam },
+                    value = 1f,
+                },
             };
             return RigImporter.Save(menu, assetPath);
         }
 
-        static void AddPhysBone(Transform copyRoot, Transform[] sourceBones, Vector3[] tips, string boneName, string flexName, float stiffness)
+        static EarSpec ClassifyEarSpec(int rootIdx, int flexIdx, Transform[] sourceBones, Vector3[] tips)
         {
-            int rootIdx = BoneIndex(sourceBones, boneName);
+            if (flexIdx >= 0)
+            {
+                // Semi-lop (two-segment chain with EarFlex).
+                return new EarSpec { Radius = 0.022f, Pull = 0.22f, Spring = 0.25f, Stiffness = 0.25f, Gravity = 0.12f, Immobile = 0.20f, MaxAngleX = 45f };
+            }
+            if (tips[rootIdx].y < sourceBones[rootIdx].position.y)
+            {
+                // Lop (single downward-hanging ear bone).
+                return new EarSpec { Radius = 0.025f, Pull = 0.20f, Spring = 0.22f, Stiffness = 0.28f, Gravity = 0.14f, Immobile = 0.20f, MaxAngleX = 40f };
+            }
+            // Upright ear.
+            return new EarSpec { Radius = 0.025f, Pull = 0.30f, Spring = 0.20f, Stiffness = 0.45f, Gravity = 0.04f, Immobile = 0.25f, MaxAngleX = 35f };
+        }
+
+        static void ConfigureEarPhysBones(Transform copyRoot, Animator animator, Vector3 viewPosition, Transform[] sourceBones, Vector3[] tips)
+        {
+            var earSpecs = new List<(Transform rootTf, Transform termTf, int rootIdx, EarSpec spec)>();
+            var segments = new List<(Vector3 a, Vector3 b)>();
+            float maxEarRadius = 0f;
+
+            foreach (var side in new[] { "L", "R" })
+            {
+                string boneName = "Ear." + side;
+                string flexName = "EarFlex." + side;
+                int rootIdx = BoneIndex(sourceBones, boneName);
+                if (rootIdx < 0 || rootIdx >= tips.Length) continue;
+                var rootTf = FindByName(copyRoot, boneName);
+                if (rootTf == null) continue;
+
+                int flexIdx = BoneIndex(sourceBones, flexName);
+                int termIdx = flexIdx >= 0 ? flexIdx : rootIdx;
+                var termTf = termIdx == rootIdx ? rootTf : FindByName(copyRoot, flexName);
+                if (termTf == null) { termTf = rootTf; termIdx = rootIdx; flexIdx = -1; }
+
+                float totalLen = Vector3.Distance(tips[termIdx], sourceBones[rootIdx].position);
+                if (totalLen <= MinBoneLength) continue;
+
+                var spec = ClassifyEarSpec(rootIdx, flexIdx, sourceBones, tips);
+                earSpecs.Add((rootTf, termTf, rootIdx, spec));
+                maxEarRadius = Mathf.Max(maxEarRadius, spec.Radius);
+                segments.Add((sourceBones[rootIdx].position, tips[rootIdx]));
+                if (flexIdx >= 0)
+                    segments.Add((sourceBones[flexIdx].position, tips[flexIdx]));
+            }
+
+            // Add a Head sphere collider only when it clears all ear segments at rest.
+            VRCPhysBoneCollider headCollider = null;
+            if (segments.Count > 0)
+            {
+                var headTf = (animator != null ? animator.GetBoneTransform(HumanBodyBones.Head) : null)
+                             ?? FindByName(copyRoot, "Head");
+                if (headTf != null)
+                {
+                    Vector3 gazeLocal = headTf.InverseTransformPoint(copyRoot.TransformPoint(viewPosition));
+                    Vector3 centerLocal = new Vector3(0f, gazeLocal.y * 0.5f, gazeLocal.z * 0.35f);
+                    Vector3 centerWorld = headTf.TransformPoint(centerLocal);
+                    float minDist = float.PositiveInfinity;
+                    foreach (var (a, b) in segments)
+                        minDist = Mathf.Min(minDist, SegDist(centerWorld, a, b));
+                    float r = minDist - maxEarRadius - 0.005f;
+                    if (!float.IsNaN(r) && !float.IsInfinity(r) && r >= MinColliderRadius)
+                    {
+                        headCollider = headTf.gameObject.AddComponent<VRCPhysBoneCollider>();
+                        headCollider.rootTransform = headTf;
+                        headCollider.shapeType = VRCPhysBoneColliderBase.ShapeType.Sphere;
+                        headCollider.position = centerLocal;
+                        headCollider.radius = r;
+                    }
+                }
+            }
+
+            foreach (var (rootTf, termTf, rootIdx, spec) in earSpecs)
+            {
+                var pb = rootTf.gameObject.AddComponent<VRCPhysBone>();
+                pb.rootTransform = rootTf;
+                pb.pull = spec.Pull;
+                pb.spring = spec.Spring;
+                pb.stiffness = spec.Stiffness;
+                pb.gravity = spec.Gravity;
+                pb.immobile = spec.Immobile;
+                pb.radius = spec.Radius;
+                pb.limitType = VRCPhysBoneBase.LimitType.Angle;
+                pb.maxAngleX = spec.MaxAngleX;
+                if (headCollider != null)
+                    pb.colliders = new List<VRCPhysBoneColliderBase> { headCollider };
+                pb.endpointPosition = termTf == rootTf
+                    ? rootTf.InverseTransformPoint(tips[rootIdx])
+                    : Vector3.zero;
+            }
+        }
+
+        static void AddTailPhysBone(Transform copyRoot, Transform[] sourceBones, Vector3[] tips)
+        {
+            int rootIdx = BoneIndex(sourceBones, "Tail");
             if (rootIdx < 0 || rootIdx >= tips.Length) return;
-            var rootTf = FindByName(copyRoot, boneName);
+            var rootTf = FindByName(copyRoot, "Tail");
             if (rootTf == null) return;
 
-            int termIdx = flexName != null ? BoneIndex(sourceBones, flexName) : -1;
-            if (termIdx < 0) termIdx = rootIdx;
-            var termTf = termIdx == rootIdx ? rootTf : FindByName(copyRoot, flexName);
-            if (termTf == null) { termTf = rootTf; termIdx = rootIdx; }
-
-            float totalLen = Vector3.Distance(tips[termIdx], sourceBones[rootIdx].position);
+            float totalLen = Vector3.Distance(tips[rootIdx], sourceBones[rootIdx].position);
             if (totalLen <= MinBoneLength) return;
 
             var pb = rootTf.gameObject.AddComponent<VRCPhysBone>();
             pb.rootTransform = rootTf;
-            pb.pull = 0.25f;
-            pb.spring = 0.20f;
-            pb.stiffness = stiffness;
-            pb.gravity = 0.05f;
+            pb.pull = 0.28f;
+            pb.spring = 0.22f;
+            pb.stiffness = 0.40f;
+            pb.gravity = 0.06f;
             pb.immobile = 0.25f;
             pb.radius = 0.025f;
-            // For a single-bone or terminal chain, VRChat uses endpointPosition in rootTransform local space.
-            if (termTf == rootTf)
-                pb.endpointPosition = rootTf.InverseTransformPoint(tips[rootIdx]);
-            else
-                pb.endpointPosition = Vector3.zero;
+            pb.limitType = VRCPhysBoneBase.LimitType.Angle;
+            pb.maxAngleX = 45f;
+            pb.endpointPosition = rootTf.InverseTransformPoint(tips[rootIdx]);
         }
 
         public static void Build(string path, string name, GameObject sourceRoot, SkinnedMeshRenderer sourceSkin, Transform[] sourceBones, Vector3[] tips, AnimationClip[] sitClips)
@@ -346,7 +568,15 @@ namespace UsagiNetwork.Lagomorphs
                 if (skin.sharedMesh != null && skin.sharedMesh.GetBlendShapeIndex("blink") >= 0)
                 {
                     var blinkClip = BuildAutoBlinkClip(path, skin, copy.transform);
-                    var fxCtrl = BuildFxController(path, blinkClip);
+                    var eyesClosedClip = BuildEyesClosedClip(path, skin, copy.transform);
+                    AnimationClip faceIdleClip = null;
+                    AnimationClip sniffClip = null;
+                    if (skin.sharedMesh.GetBlendShapeIndex("nostril") >= 0)
+                    {
+                        faceIdleClip = BuildFaceIdleClip(path, skin, copy.transform);
+                        sniffClip = BuildSniffClip(path, skin, copy.transform);
+                    }
+                    var fxCtrl = BuildFxController(path, blinkClip, eyesClosedClip, faceIdleClip, sniffClip);
                     baseLayers[4] = MakeLayer(VRCAvatarDescriptor.AnimLayerType.FX, false, fxCtrl);
                 }
                 if (sitClips != null && sitClips.Length >= 3)
@@ -366,9 +596,8 @@ namespace UsagiNetwork.Lagomorphs
                 desc.expressionParameters = BuildParameters(path);
                 desc.expressionsMenu = BuildMenu(path);
 
-                AddPhysBone(copy.transform, sourceBones, tips, "Ear.L", "EarFlex.L", 0.35f);
-                AddPhysBone(copy.transform, sourceBones, tips, "Ear.R", "EarFlex.R", 0.35f);
-                AddPhysBone(copy.transform, sourceBones, tips, "Tail", null, 0.40f);
+                ConfigureEarPhysBones(copy.transform, animator, desc.ViewPosition, sourceBones, tips);
+                AddTailPhysBone(copy.transform, sourceBones, tips);
 
                 PrefabUtility.SaveAsPrefabAsset(copy, Beside(path, "VRChat.prefab"));
                 Debug.Log("[Usagi Avatar Maker] Built VRChat prefab at " + Beside(path, "VRChat.prefab"));

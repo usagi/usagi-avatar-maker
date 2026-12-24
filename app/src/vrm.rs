@@ -321,10 +321,10 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         String::new()
     };
     // MToon has no fur: the coat is its colour on the skin, with long hair carried as shape
-    // (`ExportModel::loft`). The shade is about half the colour as displayed (0.2 in linear light,
-    // which is what the factor is given in) and falls off softly, as the maker's light does.
+    // (`ExportModel::loft`). Keep a softer shadow floor and slight negative shift aligned with
+    // `lilToon` so lit/unlit transitions avoid harsh banding on white coats and dark pelt areas.
     let materials: Vec<String> = ["Coat", "Parts"].iter().enumerate().map(|(i, name)| format!(
-        r#"{{"name":"{name}","pbrMetallicRoughness":{{"baseColorTexture":{{"index":{i}}},"metallicFactor":0,"roughnessFactor":1}},"alphaMode":"OPAQUE","doubleSided":{},"extensions":{{"KHR_materials_unlit":{{}},"VRMC_materials_mtoon":{{"specVersion":"1.0","shadeColorFactor":[0.2,0.2,0.2],"shadeMultiplyTexture":{{"index":{i}}},"shadingShiftFactor":0,"shadingToonyFactor":0.1,"giEqualizationFactor":0.9}}}}}}"#,
+        r#"{{"name":"{name}","pbrMetallicRoughness":{{"baseColorTexture":{{"index":{i}}},"metallicFactor":0,"roughnessFactor":1}},"alphaMode":"OPAQUE","doubleSided":{},"extensions":{{"KHR_materials_unlit":{{}},"VRMC_materials_mtoon":{{"specVersion":"1.0","shadeColorFactor":[0.34,0.34,0.34],"shadeMultiplyTexture":{{"index":{i}}},"shadingShiftFactor":-0.15,"shadingToonyFactor":0.1,"giEqualizationFactor":0.9}}}}}}"#,
         i == 1)).collect();
 
     // Midway between the eyes, from the head bone: where the avatar looks from.
@@ -408,8 +408,8 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         ("ee", &[("lip", 0.65), ("nostril", 0.15)], "none"),
         ("ih", &[("lip", 0.40), ("nostril", 0.20)], "none"),
         ("neutral", &[], "none"),
-        ("relaxed", &[("blink", 0.75)], "block"),
-        ("happy", &[("blink", 0.55), ("lip", 0.45), ("nostril", 0.35)], "block"),
+        ("relaxed", &[("blink", 1.0)], "block"),
+        ("happy", &[("blink", 1.0), ("lip", 0.45), ("nostril", 0.35)], "block"),
         ("surprised", &[("nostril", 0.90), ("lip", 0.25)], "block"),
     ];
     for (name, binds, override_blink) in preset_defs {
@@ -558,6 +558,10 @@ mod tests {
             r#""lip":{"morphTargetBinds""#,
             r#""USAGI_avatar":{"data":"U1.x"}"#,
             r#""VRMC_springBone""#,
+            r#""shadeColorFactor":[0.34,0.34,0.34]"#,
+            r#""shadingShiftFactor":-0.15"#,
+            r#""relaxed":{"morphTargetBinds":[{"node":40,"index":2,"weight":1}]"#,
+            r#""happy":{"morphTargetBinds":[{"node":40,"index":2,"weight":1},{"node":40,"index":1,"weight":0.45},{"node":40,"index":0,"weight":0.35}]"#,
             r#""licenseUrl":"https://vrm.dev/licenses/1.0/""#,
             r#""otherLicenseUrl":"https://example.com/t.txt""#,
         ] {
