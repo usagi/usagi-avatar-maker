@@ -84,7 +84,8 @@ namespace UsagiNetwork.Lagomorphs
             // The rig bytes alone do not describe a procedural coat. A new
             // marker travels with the re-exported rabbit only. Leave unrelated
             // legacy prefabs (marker 1) and plain projects untouched.
-            if (File.Exists(Beside(path, "UAMSeat.txt"))) return "Rabbit " + h.ToString("x8") + " Seat 1";
+            var seat = Beside(path, "UAMSeat.txt");
+            if (File.Exists(seat)) return "Rabbit " + h.ToString("x8") + " Seat " + File.ReadAllText(seat).Trim();
             var marker = Beside(path, "UAMFleece.txt");
             var revision = File.Exists(marker) ? File.ReadAllText(marker).Trim() : "1";
             return "Rabbit " + h.ToString("x8") + (revision == "1" ? "" : " Fleece " + revision);
@@ -123,12 +124,13 @@ namespace UsagiNetwork.Lagomorphs
             var bind = new Matrix4x4[boneCount];
             var parents = new int[boneCount];
             var at = new Vector3[boneCount];
+            var tips = new Vector3[boneCount];
             for (int i = 0; i < boneCount; i++)
             {
                 bones[i] = new GameObject(Text(r)).transform;
                 parents[i] = r.ReadInt32();
                 at[i] = Point(r) * unit;
-                Point(r); // tip, kept for tools that draw the bone
+                tips[i] = Point(r) * unit;
             }
             // A parent may come later in the list than its child.
             for (int i = 0; i < boneCount; i++) bones[i].SetParent(parents[i] < 0 || parents[i] == i ? armature : bones[parents[i]], false);
@@ -239,6 +241,7 @@ namespace UsagiNetwork.Lagomorphs
             skin.sharedMaterials = new[] { coatMaterial, partsMaterial };
             skin.localBounds = mesh.bounds;
             skin.updateWhenOffscreen = false;
+            AnimationClip[] sitClips = null;
             if (human.Count > 0)
             {
                 // The data is in a T-pose, which is what Unity takes as the reference pose of a Humanoid.
@@ -257,9 +260,9 @@ namespace UsagiNetwork.Lagomorphs
                 animator.avatar = avatar;
                 if (back.Length == boneCount)
                 {
-                    var clips = Sitting(root, avatar, skin, bones, parents, back)
+                    sitClips = Sitting(root, avatar, skin, bones, parents, back)
                         .Select(c => Save(c, Beside(path, c.name + ".anim"))).ToArray();
-                    animator.runtimeAnimatorController = SeatController(path, clips);
+                    animator.runtimeAnimatorController = SeatController(path, sitClips);
                 }
             }
             if (version >= 4 && human.Count == 0)
@@ -268,7 +271,15 @@ namespace UsagiNetwork.Lagomorphs
                 MotionBounds(skin);
                 Gestures(r, path, root, skin, bones, parents, unit, version);
             }
-            else PrefabUtility.SaveAsPrefabAsset(root, Beside(path, "Rabbit.prefab"));
+            else
+            {
+                PrefabUtility.SaveAsPrefabAsset(root, Beside(path, "Rabbit.prefab"));
+                if (human.Count > 0)
+                {
+                    var vrc = System.Type.GetType("UsagiNetwork.Lagomorphs.VRChatBuilder")?.GetMethod("Build");
+                    if (vrc != null) vrc.Invoke(null, new object[] { path, name, root, skin, bones, tips, sitClips });
+                }
+            }
             Object.DestroyImmediate(root);
             AssetDatabase.SaveAssets();
             Debug.Log("Built " + name + " at " + Beside(path, "Rabbit.prefab"));
@@ -892,7 +903,7 @@ namespace UsagiNetwork.Lagomorphs
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) { Debug.LogError("Missing texture: " + path); return; }
             var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (importer.textureShape != TextureImporterShape.Texture2D || importer.textureType != type || importer.sRGBTexture != colour || importer.wrapMode != TextureWrapMode.Clamp || importer.maxTextureSize != 2048)
+            if (importer.textureShape != TextureImporterShape.Texture2D || importer.textureType != type || importer.sRGBTexture != colour || importer.wrapMode != TextureWrapMode.Clamp || importer.maxTextureSize != 2048 || importer.textureCompression != TextureImporterCompression.Compressed || !importer.streamingMipmaps)
             {
                 importer.textureType = type;
                 importer.textureShape = TextureImporterShape.Texture2D;
@@ -901,6 +912,8 @@ namespace UsagiNetwork.Lagomorphs
                 importer.maxTextureSize = 2048;
                 importer.alphaSource = TextureImporterAlphaSource.None;
                 importer.mipmapEnabled = true;
+                importer.streamingMipmaps = true;
+                importer.textureCompression = TextureImporterCompression.Compressed;
                 importer.SaveAndReimport();
             }
         }

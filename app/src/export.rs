@@ -51,7 +51,7 @@ fn spread(p: Vec3, bones: impl Iterator<Item = (usize, Vec3, Vec3, f32)>) -> [(u
         let len2 = axis.length_squared();
         if len2 < 1e-8 { continue; }
         let extra = if side != 0. {
-            let ref_z = base.z.abs().max(tip.z.abs()).max(0.06);
+            let ref_z = base.z.abs().min(tip.z.abs()).min(0.16).max(0.06);
             let inward = (1. - (p.z * side).max(0.) / ref_z).max(0.);
             0.75 * inward * inward
         } else {
@@ -1059,6 +1059,12 @@ impl ExportModel {
                 let original = here.groom.normalize_or(n);
                 d = original.lerp(d, here.tip_room).normalize_or(original);
             }
+            if self.stance.is_some() {
+                let nd = d.dot(n);
+                if nd < 0.08 {
+                    d = (d + n * (0.08 - nd)).normalize_or(n);
+                }
+            }
             [d.dot(tangent), d.dot(bitangent), d.dot(n), 1.].map(|c| ((c * 0.5 + 0.5) * 255. + 0.5) as u8)
         }));
         let (corners, follicles, _, corneas) = gather(1);
@@ -1654,6 +1660,56 @@ mod tests {
         for (exported, settled) in model.bones.iter().zip(&settled.bones) {
             assert!(exported.1.distance(settled.base) < 1e-5);
             assert!(exported.2.distance(settled.tip) < 1e-5);
+        }
+    }
+
+    #[test]
+    fn standing_elbow_weights_and_fur_lay_stay_centered_and_outward() {
+        for key in ["mountain", "lop", "pika"] {
+            let m = crate::species::shape(key).unwrap();
+            let model = ExportModel::build_standing(&m, 16_000);
+            let stance = model.stance.as_ref().unwrap();
+            let forearm = stance.bones.iter().find(|b| b.0 == "Forearm.R").unwrap();
+            let elbow = forearm.2;
+            let body = model.parts.iter().find(|p| p.name == "body").unwrap();
+            let mut ua_sum = 0f32;
+            let mut fa_sum = 0f32;
+            let mut count = 0usize;
+            for (v, weights) in body.vertices.iter().zip(&body.skin) {
+                let p = Vec3::from_array(v.p);
+                if (p.z - elbow.z).abs() <= 0.025 && (p.y - elbow.y).abs() <= 0.15 && (p.x - elbow.x).abs() <= 0.15 {
+                    ua_sum += weights.iter().filter(|&&(b, _)| b == 15).map(|&(_, w)| w).sum::<f32>();
+                    fa_sum += weights.iter().filter(|&&(b, _)| b == 16).map(|&(_, w)| w).sum::<f32>();
+                    count += 1;
+                }
+            }
+            assert!(count >= 10, "{key}: expected elbow vertices, got {count}");
+            let ua_avg = ua_sum / count as f32;
+            let fa_avg = fa_sum / count as f32;
+            assert!((0.30..=0.70).contains(&ua_avg), "{key}: UpperArm.R avg={ua_avg:.3}");
+            assert!((0.30..=0.70).contains(&fa_avg), "{key}: Forearm.R avg={fa_avg:.3}");
+
+            // Midline trunk/chest vertices must still avoid limb bleed.
+            let mut mid_checked = 0usize;
+            for (v, weights) in body.vertices.iter().zip(&body.skin) {
+                if v.p[2].abs() < 0.02 && v.p[1] > elbow.y - 0.5 && v.p[1] < elbow.y + 0.1 {
+                    let arm_w: f32 = weights.iter().filter(|&&(b, _)| matches!(b, 9..=11 | 15..=17)).map(|&(_, w)| w).sum();
+                    assert!(arm_w < 0.15, "{key}: midline trunk arm bleed {arm_w:.3} at {:?}", v.p);
+                    mid_checked += 1;
+                }
+            }
+            assert!(mid_checked > 20, "{key}: mid_checked={mid_checked}");
+
+            // Baked standing FurLay blue channel must stay in the outward hemisphere (>= 128).
+            let textures = model.bake(&CoatState::default());
+            let mut texels = 0usize;
+            for i in 0..(textures.coat.size as usize * textures.coat.size as usize) {
+                if textures.coat.rgba[4 * i + 3] == 255 && textures.lay.rgba[4 * i + 3] == 255 {
+                    assert!(textures.lay.rgba[4 * i + 2] >= 128, "{key}: inward FurLay.z={} at texel {i}", textures.lay.rgba[4 * i + 2]);
+                    texels += 1;
+                }
+            }
+            assert!(texels > 10_000, "{key}: too few drawn texels {texels}");
         }
     }
 

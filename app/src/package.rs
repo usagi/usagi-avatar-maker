@@ -11,8 +11,10 @@ use crate::{bake, export::{ExportModel, Textures}};
 use glam::Vec3;
 
 const IMPORTER: &str = include_str!("unity/LagomorphRigImporter.cs");
+const VRCHAT_BUILDER: &str = include_str!("unity/UAMVRChatBuilder.cs");
 /// The script is shared by every rabbit in a project, so its identity is fixed.
 const IMPORTER_GUID: &str = "5a9e1d4c7b3f4e02a6c8d1f0b2e47391";
+const VRCHAT_BUILDER_GUID: &str = "5a9e1d4c7b3f4e02a6c8d1f0b2e47394";
 const EDITOR_FOLDER_GUID: &str = "5a9e1d4c7b3f4e02a6c8d1f0b2e47392";
 const ROOT_FOLDER_GUID: &str = "5a9e1d4c7b3f4e02a6c8d1f0b2e47393";
 
@@ -241,6 +243,9 @@ pub(crate) fn bundle(model: &ExportModel, textures: &Textures, rabbit: &Rabbit,
     add(ROOT_FOLDER_GUID, "Assets/Lagomorphs", None);
     add(EDITOR_FOLDER_GUID, "Assets/Lagomorphs/Editor", None);
     add(IMPORTER_GUID, "Assets/Lagomorphs/Editor/LagomorphRigImporter.cs", Some(IMPORTER.as_bytes()));
+    if model.stance.is_some() {
+        add(VRCHAT_BUILDER_GUID, "Assets/Lagomorphs/Editor/UAMVRChatBuilder.cs", Some(VRCHAT_BUILDER.as_bytes()));
+    }
     if fleece {
         add("3b09ca2c6baa4cb4797a56de783ae993", "Assets/UAMFleece.shader", Some(include_bytes!("unity/UAMFleece.shader")));
         add("028c61c9e47c46dc92736c57de54cfec", "Assets/Lagomorphs/Editor/UAMCoatBuilder.cs", Some(include_bytes!("unity/UAMCoatBuilder.cs")));
@@ -248,7 +253,7 @@ pub(crate) fn bundle(model: &ExportModel, textures: &Textures, rabbit: &Rabbit,
     add(&guid(rabbit.identity, "folder"), &folder, None);
     let readme = format!("{}\n\nUsagi Avatar Maker\n\nIncluded Unity editor scripts and UAM Fleece shader (when present): MIT License, Copyright (c) 2026 usagi / USAGI.NETWORK. See each source file for the full notice. The avatar is covered by the separate terms below.\nInstall lilToon separately before importing: https://github.com/lilxyzw/lilToon\n\nUnity: RabbitRig/Rabbit.prefab plays the Rabbit clips. For the fitted bowl and cushion, use RabbitRig/Studio.prefab with Studio Chin Rub and Studio Mount.\n\nAvatar data (open this in the maker to meet the same rabbit):\n{}\n\n{}\n", rabbit.name, rabbit.code, rabbit.terms);
     let readme = if model.stance.is_some() {
-        format!("{readme}\nHumanoidRig/Rabbit.prefab: in Play mode, toggle Sit in Animator Parameters to sit or stand. Keep Foot IK off for these clips. For other Humanoid motions replace the Animator Controller.\n")
+        format!("{readme}\nHumanoidRig/Rabbit.prefab: in Play mode, toggle Sit in Animator Parameters to sit or stand. Keep Foot IK off for these clips. For other Humanoid motions replace the Animator Controller.\nHumanoidRig/VRChat.prefab: created automatically when VRChat Avatars SDK 3 is installed.\n")
     } else { readme };
     let readme = if fleece { format!("{readme}\nUAM Fleece (Built-in): included for long coats in RabbitRig.\n") } else { readme };
     add(&guid(rabbit.identity, "avatar"), &format!("{folder}/UsagiAvatar.txt"), Some(readme.as_bytes()));
@@ -257,7 +262,7 @@ pub(crate) fn bundle(model: &ExportModel, textures: &Textures, rabbit: &Rabbit,
         add(&guid(identity, "rig folder"), &rig_folder, None);
         if model.stance.is_some() {
             // Only a re-export requests a posture controller for a pre-existing rig.
-            add(&guid(identity, "seat"), &format!("{rig_folder}/UAMSeat.txt"), Some(b"1"));
+            add(&guid(identity, "seat"), &format!("{rig_folder}/UAMSeat.txt"), Some(b"2"));
         }
         if fleece && model.stance.is_none() {
             // Increment when the generated ribbon mesh changes without a rig format change.
@@ -285,7 +290,7 @@ fn entry(tar: &mut Vec<u8>, name: &str, data: &[u8]) {
     header[124..136].copy_from_slice(format!("{:011o}\0", data.len()).as_bytes());
     // Unity can skip changed scripts when the extracted file keeps the same
     // modification time. Advance this UTC revision when bundled assets change.
-    const ASSET_REVISION: u64 = 1_797_847_200; // 2026-12-21 10:00 UTC
+    const ASSET_REVISION: u64 = 1_798_084_800; // 2026-12-24 04:00 UTC
     header[136..148].copy_from_slice(format!("{ASSET_REVISION:011o}\0").as_bytes());
     header[148..156].copy_from_slice(b"        ");
     header[156] = b'0';
