@@ -32,8 +32,8 @@ export const MESSAGES = {
     en: "Saves a single image of the current pose (no design data).",
   },
   "save.backup.label": {
-    ja: "アルバムのバックアップ（予定）",
-    en: "Album backup (planned)",
+    ja: "アルバムのバックアップ",
+    en: "Album backup",
   },
   "save.backup.summary": {
     ja: "このブラウザーの写真と履歴を別端末へ移す個人用ファイルです。",
@@ -78,6 +78,90 @@ export const MESSAGES = {
   "backup.done.restore": {
     ja: "%{name} を含む %{photos}枚を追加しました。",
     en: "Added %{photos} photos including %{name}.",
+  },
+  "backup.panel.title": {
+    ja: "バックアップと復元（個人用ZIP）",
+    en: "Backup and restore (personal ZIP)",
+  },
+  "backup.panel.hint": {
+    ja: "別端末への移動や控えに使える個人用ZIPです。共有リンクとは別です。",
+    en: "Personal ZIP for moving to another device or keeping a copy. Separate from share links.",
+  },
+  "backup.export.all": {
+    ja: "すべて書き出す（ZIP）",
+    en: "Export all (ZIP)",
+  },
+  "backup.export.selected": {
+    ja: "この子だけ書き出す",
+    en: "Export selected rabbit",
+  },
+  "backup.import.label": {
+    ja: "バックアップを読み込む",
+    en: "Load backup file",
+  },
+  "backup.import.checking": {
+    ja: "ファイルを検査しています…",
+    en: "Checking backup file…",
+  },
+  "backup.status.exporting": {
+    ja: "バックアップを作成しています…",
+    en: "Creating backup…",
+  },
+  "backup.status.restoring": {
+    ja: "アルバムに復元しています…",
+    en: "Restoring to album…",
+  },
+  "backup.status.cancelled": {
+    ja: "復元をやめました。アルバムは変更していません。",
+    en: "Restore cancelled. Your album was not changed.",
+  },
+  "backup.done.export": {
+    ja: "%{rabbits}羽・%{photos}枚のバックアップを保存しました。",
+    en: "Saved backup for %{rabbits} rabbits and %{photos} photos.",
+  },
+  "backup.done.none": {
+    ja: "追加できる新しい写真はありませんでした（重複 %{skipped}件）。",
+    en: "No new photos to add (%{skipped} duplicates).",
+  },
+  "backup.confirm.button": {
+    ja: "この内容で復元する",
+    en: "Confirm restore",
+  },
+  "backup.confirm.cancel": {
+    ja: "やめる",
+    en: "Cancel",
+  },
+  "backup.confirm.rabbits": {
+    ja: "対象の子: %{names}",
+    en: "Rabbits: %{names}",
+  },
+  "backup.confirm.conflict": {
+    ja: "同じ写真IDで内容が異なるため復元を止めました。既存のデータは変更しません。",
+    en: "Restore stopped because the same photo ID has different contents. Existing data will not be changed.",
+  },
+  "backup.error.stale": {
+    ja: "復元前にアルバムが更新されました。件数を見直してからもう一度確認してください。",
+    en: "The album changed before restoring. Review the updated counts and confirm again.",
+  },
+  "backup.error.empty": {
+    ja: "バックアップできる写真がまだありません。",
+    en: "There are no photos to back up yet.",
+  },
+  "backup.error.conflict": {
+    ja: "内容の競合（%{conflicts}件）が見つかったため復元を止めました。元のデータは残っています。",
+    en: "Restore stopped due to %{conflicts} conflict(s). Existing data was left untouched.",
+  },
+  "backup.error.method": {
+    ja: "非対応の圧縮形式のため読み込みを止めました。このアプリで作ったZIPを選んでください。",
+    en: "Unsupported compression method. Please choose a ZIP created by this app.",
+  },
+  "backup.error.path": {
+    ja: "不正なファイル構成のため読み込みを止めました。元のデータは残っています。",
+    en: "Invalid archive paths; import stopped. Existing data was left untouched.",
+  },
+  "backup.error.failed": {
+    ja: "バックアップを処理できませんでした。%{reason}",
+    en: "Could not process backup. %{reason}",
   },
 };
 

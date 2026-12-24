@@ -10,13 +10,17 @@
 import { readAvatar } from "./avatar-data.js";
 import { setMessage, albumCountMessage } from "./messages.js";
 
-async function pages(mode, run) {
-  const db = await new Promise((resolve, reject) => {
+async function openAlbumDb() {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.open("uam.album", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("pages", {keyPath:"id", autoIncrement:true});
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+async function pages(mode, run) {
+  const db = await openAlbumDb();
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction("pages", mode);
@@ -60,6 +64,179 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   const skipped=h("p",{class:"note un-warning",role:"status",hidden:true});
   const countNote = setMessage(h("p", {class:"note album-count", role:"status"}), "backup.count.zero");
   const scopeNote = setMessage(h("p", {class:"note album-scope"}), "backup.scope.note");
+  let backupModule = null, backupBusy = false, pendingRestore = null, lastAlbumCount = 0;
+  const loadBackup = () => (backupModule ??= import("./album-backup.js"));
+  const exportAllBtn = setMessage(h("button", {type:"button", class:"btn small", disabled:true, onclick:()=>runExport(null)}), "backup.export.all");
+  const exportSelectedBtn = setMessage(h("button", {type:"button", class:"btn small", disabled:true, onclick:()=>runExport(selected)}), "backup.export.selected");
+  const importInput = h("input", {type:"file", accept:".zip,.usagi-album.zip,application/zip", class:"album-backup-file", onchange:handleImportFile});
+  const importLabel = h("label", {class:"btn small album-import-label"}, setMessage(h("span", {}), "backup.import.label"), importInput);
+  const backupStatus = h("p", {class:"note album-backup-status", role:"status", hidden:true});
+  const previewSummary = h("p", {class:"note backup-preview-summary"});
+  const previewRabbits = h("p", {class:"note backup-preview-rabbits"});
+  const previewConflict = setMessage(h("p", {class:"note un-warning backup-preview-conflict", hidden:true}), "backup.confirm.conflict");
+  const confirmRestoreBtn = setMessage(h("button", {type:"button", class:"btn main small un-primary", disabled:true, onclick:handleConfirmRestore}), "backup.confirm.button");
+  const cancelRestoreBtn = setMessage(h("button", {type:"button", class:"btn small", onclick:cancelRestore}), "backup.confirm.cancel");
+  const backupPreview = h("div", {class:"backup-preview", hidden:true},
+    previewSummary, previewRabbits, previewConflict,
+    h("div", {class:"backup-preview-actions"}, confirmRestoreBtn, cancelRestoreBtn));
+  const backupPanel = h("details", {class:"album-backup"},
+    setMessage(h("summary", {}), "backup.panel.title"),
+    setMessage(h("p", {class:"note"}), "backup.panel.hint"),
+    h("div", {class:"album-backup-actions un-tools"}, exportAllBtn, exportSelectedBtn, importLabel),
+    backupStatus, backupPreview);
+  function syncBackupButtons() {
+    exportAllBtn.disabled = backupBusy || lastAlbumCount === 0;
+    exportSelectedBtn.disabled = backupBusy || selected === null;
+    importInput.disabled = backupBusy;
+    importLabel.classList.toggle("is-disabled", backupBusy);
+    cancelRestoreBtn.disabled = backupBusy;
+    confirmRestoreBtn.disabled = backupBusy || !pendingRestore ||
+      pendingRestore.plan.conflicts > 0 || pendingRestore.plan.added === 0;
+  }
+  function showBackupMessage(key, args = {}, warn = false) {
+    setMessage(backupStatus, key, args);
+    backupStatus.classList.toggle("un-warning", warn);
+    backupStatus.hidden = false;
+  }
+  function clearBackupPreview() {
+    pendingRestore = null;
+    backupPreview.hidden = true;
+    previewConflict.hidden = true;
+    importInput.value = "";
+    syncBackupButtons();
+  }
+  function showBackupError(error) {
+    const code = error?.code;
+    if (error?.name === "QuotaExceededError") showBackupMessage("backup.error.quota", {}, true);
+    else if (code === "UNSUPPORTED_VERSION") showBackupMessage("backup.error.version", {version: String(error.version ?? "?")}, true);
+    else if (code === "UNSUPPORTED_METHOD") showBackupMessage("backup.error.method", {}, true);
+    else if (code === "INVALID_PATH") showBackupMessage("backup.error.path", {}, true);
+    else if (code === "CONFLICT") showBackupMessage("backup.error.conflict", {conflicts: error.conflicts ?? 1}, true);
+    else if (code === "CORRUPT_BACKUP") showBackupMessage("backup.error.corrupt", {}, true);
+    else showBackupMessage("backup.error.failed", {reason: error?.message || "—"}, true);
+  }
+  function renderRestorePreview(plan) {
+    setMessage(previewSummary, "backup.confirm.summary", {
+      added: plan.added,
+      skipped: plan.duplicates,
+      conflicts: plan.conflicts,
+    });
+    const list = plan.rabbitNames.length ? plan.rabbitNames : plan.allRabbitNames;
+    const shown = list.length > 8 ? list.slice(0, 8).join("、") + " …" : list.join("、");
+    if (shown) {
+      setMessage(previewRabbits, "backup.confirm.rabbits", {names: shown});
+      previewRabbits.hidden = false;
+    } else {
+      previewRabbits.hidden = true;
+    }
+    previewConflict.hidden = plan.conflicts === 0;
+    backupPreview.hidden = false;
+    syncBackupButtons();
+  }
+  function backupFileName(onlyOwnerId) {
+    const day = new Date().toISOString().slice(0, 10);
+    return onlyOwnerId == null
+      ? `usagi-album-backup-${day}.usagi-album.zip`
+      : `usagi-album-rabbit-${onlyOwnerId}-${day}.usagi-album.zip`;
+  }
+  async function runExport(onlyOwnerId) {
+    if (backupBusy) return;
+    backupBusy = true;
+    syncBackupButtons();
+    showBackupMessage("backup.status.exporting");
+    try {
+      const mod = await loadBackup();
+      const records = await pages("readonly", store => store.getAll());
+      const { bytes, manifest } = mod.buildAlbumBackup(records, { onlyOwnerId });
+      if (!manifest.count) {
+        showBackupMessage("backup.error.empty", {}, true);
+        return;
+      }
+      const blob = new Blob([bytes], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = backupFileName(onlyOwnerId);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showBackupMessage("backup.done.export", { rabbits: manifest.rabbitCount, photos: manifest.count });
+    } catch (error) {
+      showBackupError(error);
+    } finally {
+      backupBusy = false;
+      syncBackupButtons();
+    }
+  }
+  async function handleImportFile() {
+    const file = importInput.files?.[0];
+    if (!file || backupBusy) return;
+    backupBusy = true;
+    pendingRestore = null;
+    backupPreview.hidden = true;
+    syncBackupButtons();
+    showBackupMessage("backup.import.checking");
+    try {
+      const mod = await loadBackup();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const parsed = mod.parseAlbumBackup(bytes);
+      const records = await pages("readonly", store => store.getAll());
+      const plan = mod.planAlbumRestore(parsed, records);
+      pendingRestore = { parsed, plan };
+      backupStatus.hidden = true;
+      renderRestorePreview(plan);
+    } catch (error) {
+      clearBackupPreview();
+      showBackupError(error);
+    } finally {
+      importInput.value = "";
+      backupBusy = false;
+      syncBackupButtons();
+    }
+  }
+  async function handleConfirmRestore() {
+    if (!pendingRestore || backupBusy) return;
+    const { parsed, plan } = pendingRestore;
+    if (plan.conflicts > 0 || plan.added === 0) return;
+    backupBusy = true;
+    syncBackupButtons();
+    showBackupMessage("backup.status.restoring");
+    try {
+      const mod = await loadBackup();
+      const outcome = await mod.commitAlbumRestore(openAlbumDb, parsed, plan.existingFingerprint);
+      clearBackupPreview();
+      if (outcome.added > 0) {
+        showBackupMessage("backup.done.restore", { name: outcome.firstName, photos: outcome.added });
+      } else {
+        showBackupMessage("backup.done.none", { skipped: outcome.duplicates });
+      }
+      if (!panel.hidden) await refresh("");
+    } catch (error) {
+      if (error?.code === "STALE_STATE") {
+        try {
+          const mod = await loadBackup();
+          const records = await pages("readonly", store => store.getAll());
+          const updatedPlan = mod.planAlbumRestore(parsed, records);
+          pendingRestore = { parsed, plan: updatedPlan };
+          renderRestorePreview(updatedPlan);
+          showBackupMessage("backup.error.stale", {}, true);
+        } catch (refreshError) {
+          clearBackupPreview();
+          showBackupError(refreshError);
+        }
+      } else {
+        showBackupError(error);
+      }
+    } finally {
+      backupBusy = false;
+      syncBackupButtons();
+    }
+  }
+  function cancelRestore() {
+    clearBackupPreview();
+    showBackupMessage("backup.status.cancelled");
+  }
   const print = h("div",{class:"portraits welcome-print"});
   const list = h("div", {class:"portraits"});
   const close = h("button", {type:"button", class:"btn small", onclick:hide}, "編集に戻る");
@@ -75,7 +252,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   const panel = h("section", {class:"album", hidden:true, "aria-label":"うちの子のアルバム"},
     reader,h("header", {}, heading, close), status, skipped, print, tools,picker,story,
     h("label",{class:"field"},h("span",{},"この子の名前"),nameField),destination,h("div",{class:"album-save"},save,separate),
-    countNote, scopeNote,
+    countNote, scopeNote, backupPanel,
     tray,list,paging,viewer);
   let revision = 0;
   function finishReading() {
@@ -166,6 +343,8 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     returnTo=null;
     search.oninput=order.onchange=null;
     firstPick=null;
+    clearBackupPreview();
+    backupStatus.hidden=true;
     tools.hidden=tray.hidden=true;
     finishReading();
     revision++;
@@ -204,8 +383,10 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       groups.get(id).push(page);
     }
     const entries=[...groups].sort((a,b)=>chronological(b[1].at(-1),a[1].at(-1)));
+    lastAlbumCount=all.length;
     const countMsg=albumCountMessage(entries.length,all.length);
     setMessage(countNote,countMsg.key,countMsg.args);
+    syncBackupButtons();
     const aliases=new Map(entries.map(([id,photos])=>[id,searchKey("#"+id+" "+[...new Set(photos.map(title))].join(" "))]));
     tools.hidden=all.length<2;
     search.hidden=entries.length<2;
@@ -218,11 +399,13 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     if(!resident)destination.textContent="この姿を新しい一枚として残します。";
     else destination.textContent="追加先　"+label([recipe.albumId,resident])+"　改名しても同じ子に残ります。";
     if(!groups.has(selected))selected=null;
+    syncBackupButtons();
     const choose=id=>{
       selected=id;
       offset=0;
       print.replaceChildren();
       status.textContent=id?"撮影時の名前と姿を残しています。":"写真を押すと、一枚ずつ見返せます。";
+      syncBackupButtons();
       render();
     };
     const tabs=[null,...entries.map(([id])=>id)].map((id,i)=>{

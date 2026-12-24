@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   MESSAGES,
   MESSAGE_KEYS,
@@ -8,9 +10,16 @@ import {
   albumCountMessage,
 } from "./messages.js";
 
-test("MESSAGES catalog is small (<= 20 keys) and valid in both locales", () => {
-  assert.ok(MESSAGE_KEYS.length > 0 && MESSAGE_KEYS.length <= 20, `key count=${MESSAGE_KEYS.length}`);
-  const result = validateCatalog(MESSAGES, MESSAGE_KEYS, MESSAGE_KEYS);
+test("MESSAGES catalog is valid in both locales and all call-site keys exist", () => {
+  const appDir = import.meta.dirname;
+  const callSiteKeys = [];
+  for (const file of ["index.html", "album.js"]) {
+    const src = readFileSync(join(appDir, file), "utf8");
+    for (const m of src.matchAll(/data-i18n-key="([^"]+)"/g)) callSiteKeys.push(m[1]);
+    for (const m of src.matchAll(/setMessage\([^,]+,\s*"([^"]+)"/g)) callSiteKeys.push(m[1]);
+  }
+  assert.ok(callSiteKeys.length > 0, "Expected at least one call-site key");
+  const result = validateCatalog(MESSAGES, MESSAGE_KEYS, callSiteKeys);
   assert.equal(result.count, MESSAGE_KEYS.length);
 });
 
