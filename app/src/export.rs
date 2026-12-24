@@ -1745,6 +1745,78 @@ mod tests {
         assert!(mid_checked > 50 && limb_count > 50);
         assert!(limb_sum / limb_count as f32 > 0.85, "average own-limb weight too low: {}", limb_sum / limb_count as f32);
     }
+
+    fn max_closed_lid_penetration(model: &ExportModel) -> (usize, usize, f32) {
+        let eyes = model.parts.iter().find(|p| p.name == "eyes").unwrap();
+        let lids = model.parts.iter().find(|p| p.name == "lids").unwrap();
+        let blink = &lids.shapes.iter().find(|s| s.0 == "blink").unwrap().1;
+        let closed: Vec<Vec3> = lids.vertices.iter().zip(blink)
+            .map(|(v, d)| Vec3::from_array(v.p) + Vec3::from_array(*d))
+            .collect();
+        let mut exposed = 0usize;
+        let mut uncovered = 0usize;
+        let mut worst_pen = f32::NEG_INFINITY;
+        for side in [-1.0f32, 1.0f32] {
+            let tris: Vec<[usize; 3]> = lids.indices.chunks_exact(3)
+                .filter_map(|t| {
+                    let [a, b, c] = [t[0] as usize, t[1] as usize, t[2] as usize];
+                    if closed[a].z * side > 0.0 || closed[b].z * side > 0.0 || closed[c].z * side > 0.0 {
+                        Some([a, b, c])
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            for v in &eyes.vertices {
+                if v.p[2] * side <= 0.0 { continue; }
+                let (ex, ey, ez) = (v.p[0], v.p[1], v.p[2] * side);
+                let mut best_lat = f32::NEG_INFINITY;
+                for &[a, b, c] in &tris {
+                    let (ax, ay, az) = (closed[a].x, closed[a].y, closed[a].z * side);
+                    let (bx, by, bz) = (closed[b].x, closed[b].y, closed[b].z * side);
+                    let (cx, cy, cz) = (closed[c].x, closed[c].y, closed[c].z * side);
+                    let (v0x, v0y) = (bx - ax, by - ay);
+                    let (v1x, v1y) = (cx - ax, cy - ay);
+                    let (v2x, v2y) = (ex - ax, ey - ay);
+                    let den = v0x * v1y - v1x * v0y;
+                    if den.abs() < 1e-12 { continue; }
+                    let u = (v2x * v1y - v1x * v2y) / den;
+                    let w = (v0x * v2y - v2x * v0y) / den;
+                    if u >= -1e-4 && w >= -1e-4 && u + w <= 1.0 + 1e-4 {
+                        let hz = (1.0 - u - w) * az + u * bz + w * cz;
+                        if hz > best_lat { best_lat = hz; }
+                    }
+                }
+                if best_lat < -1e8 {
+                    uncovered += 1;
+                } else {
+                    let pen = ez - best_lat;
+                    if pen > worst_pen { worst_pen = pen; }
+                    if pen > 0.0 { exposed += 1; }
+                }
+            }
+        }
+        (exposed, uncovered, worst_pen)
+    }
+
+    #[test]
+    fn closed_eyelids_cover_cornea_across_species() {
+        let mut lop_big_eye = crate::species::shape("lop").unwrap();
+        lop_big_eye.eye_scale = 1.3;
+        let cases = [
+            ("mountain", crate::species::shape("mountain").unwrap()),
+            ("snowshoe", crate::species::shape("snowshoe").unwrap()),
+            ("pika", crate::species::shape("pika").unwrap()),
+            ("lop-eye130", lop_big_eye),
+        ];
+        for (label, m) in cases {
+            let model = ExportModel::build_standing(&m, 64_000);
+            let (exposed, uncovered, worst_pen) = max_closed_lid_penetration(&model);
+            assert_eq!(exposed, 0, "{label}: {exposed} cornea vertices poke through closed blink lid (worst={worst_pen})");
+            assert_eq!(uncovered, 0, "{label}: {uncovered} cornea vertices uncovered by closed blink lid");
+            assert!(worst_pen < -0.0002, "{label}: insufficient closed-lid clearance ({worst_pen})");
+        }
+    }
 }
 
 #[test]

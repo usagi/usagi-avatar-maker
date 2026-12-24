@@ -3143,7 +3143,12 @@ fn deform_head_local(vertices: &mut [Vertex], m: &Morphology, pinna: bool, eye: 
         v.p = to;
         v.chart = chart;
         v.n = (normal * Vec3::from_array(v.n)).normalize_or_zero().to_array();
-        v.twitch = (jac * Vec3::from_array(v.twitch)).to_array();
+        let raw_twitch = Vec3::from_array(v.twitch);
+        v.twitch = if (v.eye_uv_side[2] == 2.5 || v.eye_uv_side[2] == 2.6) && raw_twitch.length_squared() > 0. {
+            (map(p + raw_twitch) - Vec3::from_array(to)).to_array()
+        } else {
+            (jac * raw_twitch).to_array()
+        };
         if let Some(e) = edit.as_mut() {
             let mask = if near_eye { 3 } else if nose { 2 } else { 0 };
             e.output.push(mask);
