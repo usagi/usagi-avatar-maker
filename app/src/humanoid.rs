@@ -65,21 +65,22 @@ const CLEAR: f32 = 0.058;
 const MIN_HIP_Z: f32 = 0.152;
 
 /// `bones`: parent, base and tip of the 37 bones of `Skeleton::new`, with `names` from `package::bone_names`.
-pub fn stand(bones: &[(usize, Vec3, Vec3)], names: &[String]) -> Stance {
+pub fn stand(bones: &[(usize, Vec3, Vec3)], names: &[String], wool: f32) -> Stance {
+    let wool = wool.clamp(0., 1.);
     // The skin of the upright rabbit is made where the bones stand, as one surface around all the
     // masses. Keep inner toes cleanly separated across the midline and hips wide enough that
     // inner thighs never fuse or stretch webs during walking/sitting motions.
     // Bones 19 to 22 are the toes of the hind foot on the side of negative z.
     let inner = |at: &dyn Fn(usize) -> (Vec3, Vec3)| (19..=22).map(|i| { let (base, tip) = at(i); (-base.z).min(-tip.z) }).fold(f32::MAX, f32::min);
-    let straight = stand_apart(bones, names, 0.);
+    let straight = stand_apart(bones, names, 0., wool);
     let hung = |i: usize| (straight.matrices[i].transform_point3(bones[i].1), straight.matrices[i].transform_point3(bones[i].2));
     let hip_z = straight.matrices[6].transform_point3(bones[6].1).z.abs();
     let short = (CLEAR - inner(&hung)).max(MIN_HIP_Z - hip_z).max(0.015);
-    stand_apart(bones, names, short)
+    stand_apart(bones, names, short, wool)
 }
 
 /// `apart`: how far each hind limb is moved outwards at the hip.
-fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32) -> Stance {
+fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32, wool: f32) -> Stance {
     let mut matrices = vec![Mat4::IDENTITY; bones.len()];
     for (i, &(parent, base, tip)) in bones.iter().enumerate() {
         let before = if parent == i { Mat4::IDENTITY } else { matrices[parent] };
@@ -115,13 +116,13 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32) -> S
             Vec3::new(
                 (chest_top.x + (at.x - chest_top.x) * 0.15) - at.x,
                 (chest_top.y - 0.085).min(at.y) - at.y,
-                side * 0.025,
+                side * (0.025 + 0.055 * wool),
             )
         } else if i == 18 && tip.distance_squared(base) > 1e-12 {
             let (pelvis_base, pelvis_tip) = (matrices[0].transform_point3(bones[0].1), matrices[0].transform_point3(bones[0].2));
             let pelvis_len = (pelvis_tip.y - pelvis_base.y).max(0.1);
             let sacrum_y = pelvis_base.y + (pelvis_len * 0.16).max(0.065);
-            let sacrum_x = pelvis_base.x - (pelvis_len * 0.65).clamp(0.32, 0.44);
+            let sacrum_x = pelvis_base.x - (pelvis_len * 0.65).clamp(0.32, 0.44) - 0.08 * wool;
             Vec3::new(sacrum_x.min(at.x) - at.x, sacrum_y.max(at.y) - at.y, 0.)
         } else {
             Vec3::ZERO
@@ -180,7 +181,7 @@ mod tests {
         let m = crate::head_export::preset("mountain");
         let rig = crate::skeleton::Skeleton::new(&m);
         let bones: Vec<_> = rig.bones.iter().map(|b| (b.parent, b.base, b.tip)).collect();
-        let stance = stand(&bones, &crate::package::bone_names());
+        let stance = stand(&bones, &crate::package::bone_names(), 0.0);
         let bone = |name: &str| stance.bones.iter().find(|b| b.0 == name).unwrap_or_else(|| panic!("{name}"));
         let along = |name: &str| (bone(name).3 - bone(name).2).normalize();
         assert!(along("Spine").dot(Vec3::Y) > 0.999 && along("Chest").dot(Vec3::Y) > 0.999);
@@ -232,5 +233,15 @@ mod tests {
             let now = &stance.bones[i + 1];
             assert!(((now.3 - now.2).length() - (tip - base).length()).abs() < 1e-4, "{}", now.0);
         }
+        // Long-wool breeds widen shoulder anchors and extend the tail base further behind the rump.
+        let angora = crate::head_export::preset("angora");
+        let arig = crate::skeleton::Skeleton::new(&angora);
+        let abones: Vec<_> = arig.bones.iter().map(|b| (b.parent, b.base, b.tip)).collect();
+        let names = crate::package::bone_names();
+        let bare = stand(&abones, &names, 0.0);
+        let woolly = stand(&abones, &names, 1.0);
+        let find_b = |s: &Stance, n: &str| s.bones.iter().find(|b| b.0 == n).unwrap().2;
+        assert!(find_b(&woolly, "UpperArm.L").z.abs() >= find_b(&bare, "UpperArm.L").z.abs() + 0.05);
+        assert!(find_b(&woolly, "Tail").x <= find_b(&bare, "Tail").x - 0.07);
     }
 }
