@@ -28,6 +28,21 @@ test('identity parameters retain their spelling even when they match buttons',()
   }
 });
 
+test('a rabbit without a name reads naturally in every English message',()=>{
+  const none='名前のない一羽';
+  for(const text of [
+    '「'+none+'」をプレビュー中です。今の子はまだ入れ替わりません。','ようこそ、'+none+'。アルバムに最初の一枚を残しました。',
+    none+'と入れ替わります。迎えた後も「一つ戻す」で、'+none+'に戻せます。',none+'を迎える',none+'の写真を開く',none+'の設計図',
+    none+'をアルバムに残しました。','追加先　'+none+'  #3f2a　改名しても同じ子に残ります。',none+'  #3f2a・2枚','A　'+none+'　もう一枚を選ぼう',
+    '「'+none+'」をリンクから開いた',none+' → Mochi',none+'の歩み',
+  ]){
+    assert.match(translate(text),/unnamed rabbit/iu,text);
+    assert.doesNotMatch(translate(text),/[ぁ-龠]/u,text);
+  }
+  // A name someone typed stays as typed, even when it contains the stand-in.
+  assert.equal(translate('「名前のない一羽の弟」をプレビュー中です。今の子はまだ入れ替わりません。'),'Previewing “名前のない一羽の弟”. Your current rabbit is unchanged.');
+});
+
 test('both readers describe the same edition and identify the controlling text',()=>{
   assert(usageTerms.includes('第'+termsVersion+'版'));
   assert(englishTerms.includes('Version '+termsVersion));

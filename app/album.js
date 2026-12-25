@@ -315,7 +315,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       reader.replaceChildren(h("h2",{},chosen?"二枚の姿を見比べる":names[0]===names[1]?names[0]+"の歩み":names.join(" → ")),
         h("div",{class:"chips"},...buttons),note,
         h("div",{class:"album-memories"},...[oldest,...(latest.id===oldest.id?[]:[latest])].map(page=>
-          h("figure",{},h("img",{translate:"no",src:page.picture,alt:title(page)}),
+          h("figure",{},h("img",{translate:page.avatar.name?"no":"yes",src:page.picture,alt:title(page)}),
             h("figcaption",{},dateLabel(page.time),"　",h("span",{translate:page.avatar.name?"no":"yes"},title(page)))))),
         h("p",{class:"note"},"同じ構図で切り替えられます。夏毛・冬毛を選ぶと両方の季節が揃います。"),
         h("button",{type:"button",class:"btn small",onclick:finishReading},"写真に戻る"));
@@ -342,7 +342,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       next.disabled=i===sequence.length-1;
       caption.textContent=paired?"二枚の思い出":(i+1)+" / "+sequence.length+" 枚";
       frames.replaceChildren(...(paired?sequence:[sequence[i]]).map((page,k)=>
-        h("figure",{},h("img",{translate:"no",src:page.picture,alt:title(page)}),
+        h("figure",{},h("img",{translate:page.avatar.name?"no":"yes",src:page.picture,alt:title(page)}),
           h("figcaption",{},h("b",{translate:page.avatar.name?"no":"yes"},(paired?"AB"[k]+"　":"")+title(page)),dateLabel(page.time,"clock")))));
     }
     viewer.onkeydown=e=>{
@@ -495,8 +495,8 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       if(photos) {
         const current=selected===recipe.albumId;
         const oldest=photos[0],latest=photos.at(-1);
-        story.append(h("small",{},dateLabel(oldest.time),"　",h("span",{translate:"no"},title(oldest)
-          +(title(latest)!==title(oldest)?" → "+title(latest):""))));
+        story.append(h("small",{},dateLabel(oldest.time),"　",...(title(latest)===title(oldest)?[oldest]:[oldest,latest]).flatMap((page,i)=>
+          [i?" → ":"",h("span",{translate:page.avatar.name?"no":"yes"},title(page))])));
         if(hasView() && (current||photos.length>1))story.append(h("button",{type:"button",class:"btn small",
           onclick:()=>compareTime(oldest,latest,current)},(oldest.id===selected&&!oldest.refiled?"迎えた日":"最初の写真")+(current?"と今を見比べる":"と最新を見比べる")));
       }
@@ -563,7 +563,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
           details.ontoggle=()=>{
             if(details.open && target.length===1)
               for(const entry of entries)if(entry[0]!==owner(page))
-                target.append(h("option",{value:entry[0],translate:"no"},label(entry)));
+                target.append(h("option",{value:entry[0],translate:entry[1].at(-1).avatar.name?"no":"yes"},label(entry)));
           };
           tile.append(details);
         }
@@ -652,7 +652,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   function card({avatar, picture, time, id, albumId}, first) {
     const name = avatar.name || "名前のない一羽";
     const remove = h("button", {type:"button", class:"btn small quiet", onclick:async()=>{
-      if (!confirm(document.documentElement.lang==="en"?"Delete this photo and design for “"+name+"”? Your studio and looks will stay.":"「"+name+"」のこの一枚と設計図をアルバムから削除しますか？　アトリエと候補には影響しません。")) return;
+      if (!confirm(document.documentElement.lang==="en"?"Delete this photo and design for “"+(avatar.name||"Unnamed rabbit")+"”? Your studio and looks will stay.":"「"+name+"」のこの一枚と設計図をアルバムから削除しますか？　アトリエと候補には影響しません。")) return;
       remove.disabled = true;
       try {
         await pages("readwrite", store=>store.delete(id));
@@ -660,7 +660,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       } catch (error) { failure(status,error); }
       finally { remove.disabled = false; }
     }}, "削除");
-    const tile = h("article", {"aria-label":name,"data-rabbit-name":"true"}, h("img",{translate:"no",src:picture, alt:name, loading:"lazy"}),
+    const tile = h("article", {"aria-label":name,...(avatar.name?{"data-rabbit-name":"true"}:{})}, h("img",{translate:avatar.name?"no":"yes",src:picture, alt:name, loading:"lazy"}),
       h("b",{translate:avatar.name?"no":"yes"},name), h("small",{},dateLabel(time)));
     if(first) {
       tile.className="homecoming";
