@@ -8,7 +8,7 @@
 
 1. **Pick and blend a species** — Open the **Field Guide**, start from one of 9 real lagomorph species/breeds, and adjust ears, face, and body proportions (or mix multiple bases and compare saved looks).
 2. **Style coat & capture photos** — Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs.
-3. **Save or export** — Click **Share** to export **VRM 1.0**, **Unity (incl. VRChat)**, a single-rabbit **design file**, or a **share link**.
+3. **Save or export** — Click **Share** to export **VRM 1.0**, **Unity (incl. VRChat)**, **U.N. Avatar**, a single-rabbit **design file**, or a **share link**.
 
 ---
 
@@ -27,8 +27,10 @@
 ### Q1. How do I move my rabbits and photos to another browser or device?
 Open **Studio → Album → Backup and restore (personal ZIP)** (also reachable from the **Share** tab). Restore previews counts, duplicates, and conflicts before writing, and stops safely without touching existing data if anything is invalid or storage runs out (importing the same ZIP twice adds 0 duplicates). For a single rabbit or sharing with someone else, use a design file or share link instead.
 
-### Q2. How do I upload to VRChat?
-Install **lilToon** and **VRChat Avatars SDK 3.x** in your Unity project first, then import the entire **Humanoid `.unitypackage`**. It automatically creates `HumanoidRig/VRChat.prefab` with `VRCAvatarDescriptor`, ear/tail `VRCPhysBone`, `Sit` / `Sniff` / `Close Eyes` menu toggles, and compressed streaming textures. Even with **lilToon + UAM Fleece** enabled on long-haired rabbits, the avatar stays within the **PC `Good`** polygon limit (≤ 70,000 triangles, Built-in pipeline only).
+### Q2. How do I use my rabbit in streams, calls, or VRChat?
+**Streams and calls (U.N. Avatar)**: Export it with **Use in U.N. Avatar** and drag the `.unavatar` file into U.N. Avatar 2.4 or later. Unity is not needed. The file carries the fur, swaying ears and tail, blinking, and mouth movement.
+
+**VRChat**: Install **lilToon** and **VRChat Avatars SDK 3.x** in your Unity project first, then import the entire **Humanoid `.unitypackage`**. It automatically creates `HumanoidRig/VRChat.prefab` with `VRCAvatarDescriptor`, ear/tail `VRCPhysBone`, `Sit` / `Sniff` / `Close Eyes` menu toggles, and compressed streaming textures. Even with **lilToon + UAM Fleece** enabled on long-haired rabbits, the avatar stays within the **PC `Good`** polygon limit (≤ 70,000 triangles, Built-in pipeline only).
 
 ### Q3. What if white fur looks blown out in VRM 1.0, and what springs/expressions are included?
 Turn on **Protect highlights** on the VRM export step (it only adjusts exported textures, leaving your design and studio colors untouched). VRM 1.0 exports include lossless PNG compression, an embedded thumbnail, `VRMC_springBone` for ears and tail, and expressions (`blink` / `blinkLeft` / `blinkRight`, lip-sync `aa`/`ih`/`ou`/`ee`/`oh`, `neutral`/`happy`/`relaxed`/`surprised`, plus custom `lip`/`nostril`).

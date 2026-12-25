@@ -25,7 +25,7 @@
 //! Apply a complete recipe in one geometry pass, including face and dewlap overrides.
 //! Attenuate the nose, lip and whisker motion together during both sleeping gestures.
 //! A premultiplied canvas keeps fractional fur coverage when the photo
-//! background is transparent. Ordinary previews clear to an opaque colour.
+//! background is transparent. Ordinary previews stand in a lit room (`stage.rs`).
 //! Fit face-down sleep to the resting muzzle, and let the camera follow the nod.
 //! Check outward fold sharing and crest compression against the moving ankle.
 //! Choose instep diagonals for both the seated and extended hind leg.
@@ -53,6 +53,7 @@ pub mod skull_audit;
 pub mod head_export;
 pub mod export;
 mod coat;
+mod stage;
 mod dewlap;
 mod utatchi;
 mod stretch;
@@ -109,7 +110,9 @@ pub struct View {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
-    background: wgpu::Color,
+    /// One colour, or none, in place of the lit room.
+    background: Option<wgpu::Color>,
+    stage: stage::Stage,
     pipeline: wgpu::RenderPipeline,
     transparent_pipeline: wgpu::RenderPipeline,
     transparent_bindings: wgpu::BindGroup,
@@ -271,13 +274,14 @@ impl ExportJob {
         Ok(package::coat_preview(model, textures))
     }
     /// The file: kind 0 the rabbit rig and 1 the Humanoid rig as a .unitypackage, 2 the Humanoid rig
-    /// as a .vrm. `code` is the share code of the avatar data and `terms` the terms of use; both are
+    /// as a .vrm, 3 as a .unavatar with its fur. `code` is the share code of the avatar data and `terms` the terms of use; both are
     /// written into the file as they are. Original VRM tones bypass highlight protection.
     pub fn pack(&self, kind: u32, name: &str, author: &str, code: &str, terms: &str, terms_url: &str, fleece: bool, original_vrm_tones: bool, thumbnail: Option<Vec<u8>>) -> Result<Vec<u8>, JsValue> {
-        if kind > 2 || (kind == 2 && fleece) || (kind != 0) != self.standing { return Err("this job was shaped for another kind of export".into()); }
+        if kind > 3 || (kind >= 2 && fleece) || (kind != 0) != self.standing { return Err("this job was shaped for another kind of export".into()); }
         let (Some(model), Some(textures)) = (&self.model, &self.textures) else { return Err("not painted yet".into()) };
-        Ok(if kind == 2 {
-            vrm::vrm(model, textures, &vrm::Meta { name: if name.is_empty() { "Rabbit" } else { name }, author: if author.is_empty() { "Usagi Avatar Maker user" } else { author }, version: "1", code, terms, terms_url, thumbnail_png: thumbnail.as_deref() }, !original_vrm_tones)
+        Ok(if kind >= 2 {
+            let meta = vrm::Meta { name: if name.is_empty() { "Rabbit" } else { name }, author: if author.is_empty() { "Usagi Avatar Maker user" } else { author }, version: "1", code, terms, terms_url, thumbnail_png: thumbnail.as_deref() };
+            if kind == 3 { vrm::unavatar(model, textures, &meta) } else { vrm::vrm(model, textures, &meta, !original_vrm_tones) }
                 .map_err(|e| JsValue::from_str(&e))?
         } else {
             // The same rabbit exported again replaces itself in a Unity project; another rabbit or rig sits beside it.
@@ -585,6 +589,7 @@ pub fn open(gpu: CanvasDevice, preset: u32, prepared: Option<OpeningSkin>, desig
     let bindings = make_bindings(&pipeline);
     let accumulation_bindings = make_bindings(&accumulation_pipeline);
     let transparent_bindings = make_bindings(&transparent_pipeline);
+    let lit_room = stage::Stage::new(&device, config.format);
     // Keep validation observable without holding up the editor while the
     // driver compiles shaders. The caller awaits this before revealing the view.
     let gpu = device.clone();
@@ -609,8 +614,9 @@ pub fn open(gpu: CanvasDevice, preset: u32, prepared: Option<OpeningSkin>, desig
         surface,
         device,
         queue,
+        stage: lit_room,
         config,
-        background: PREVIEW_BACKGROUND,
+        background: None,
         pipeline,
         transparent_pipeline,
         transparent_bindings,
@@ -1393,7 +1399,6 @@ fn build_with_skin(device: &wgpu::Device, morph: &model::Morphology, legacy_coat
     let eye_chart = Vec3::from_array(eye.chart).abs();
     Geometry { whole, eye_center, eye_chart, packed, inherited, coat_frame, gestures, dewlap: Default::default(), patches, legacy_coat, area_roots, cards: None, vertices, skin_end, body_end, fur_end, lid_coat_end, count, rig }
 }
-const PREVIEW_BACKGROUND: wgpu::Color = wgpu::Color { r: 85. / 255., g: 86. / 255., b: 105. / 255., a: 1. };
 
 #[wasm_bindgen]
 impl View {
@@ -1410,14 +1415,14 @@ impl View {
     pub fn view_projection(&self) -> Vec<f32> { self.view_projection.to_cols_array().to_vec() }
     pub fn set_background(&mut self, rgb: Option<u32>, transparent: bool) {
         self.background = if transparent {
-            wgpu::Color::TRANSPARENT
-        } else if let Some(rgb) = rgb {
-            let channel = |shift: u32| f64::from((rgb >> shift) & 255) / 255.;
-            wgpu::Color { r: channel(16), g: channel(8), b: channel(0), a: 1. }
+            Some(wgpu::Color::TRANSPARENT)
         } else {
-            PREVIEW_BACKGROUND
+            let channel = |rgb: u32, shift: u32| f64::from((rgb >> shift) & 255) / 255.;
+            rgb.map(|rgb| wgpu::Color { r: channel(rgb, 16), g: channel(rgb, 8), b: channel(rgb, 0), a: 1. })
         };
     }
+    /// Light the room for the page's day or night. Pictures taken later keep the room of their time.
+    pub fn set_daylight(&mut self, day: bool) { self.stage.day = day; }
     pub fn release_fur_resources(&mut self) {
         if let Some((buffer, _, _)) = self.geometry.cards.take() {
             buffer.destroy();
@@ -1943,6 +1948,10 @@ impl View {
         self.view_projection = m;
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&m.to_cols_array()));
+        if self.background.is_none() {
+            let whole = self.geometry.whole;
+            self.stage.place(&self.queue, m, &self.geometry.rig, &pose, whole.center, 0.35 + whole.length.max(whole.height) * 1.05);
+        }
         let matrices = pose.map(|m| m.to_cols_array());
         self.queue
             .write_buffer(&self.camera, 64, bytemuck::cast_slice(&matrices));
@@ -2034,7 +2043,7 @@ impl View {
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(self.background),
+                        load: wgpu::LoadOp::Clear(self.background.unwrap_or(wgpu::Color::BLACK)),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -2049,6 +2058,7 @@ impl View {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
+            if self.background.is_none() { self.stage.draw(&mut pass); }
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bindings, &[]);
             pass.set_vertex_buffer(0, self.geometry.vertices.slice(..));

@@ -1327,6 +1327,7 @@ impl ExportModel {
                     s.index.push(s.bones.len() as u32);
                     s.bones.push((name.to_string(), mapped as i32, pivot, tip));
                     s.matrices.push(s.matrices[parent]);
+                    s.turns.push(s.turns[parent]);
                     s.skin.push(s.skin[parent]);
                 }
             }
@@ -1375,11 +1376,9 @@ impl ExportModel {
         let upright_marks = self.stance.as_ref().map(|s| {
             let find = |n: &str| s.bones.iter().find(|b| b.0 == n).unwrap();
             let hips_base = find("Hips").2;
-            let thigh_y = find("Thigh.L").2.y;
-            let shoulder_y = find("UpperArm.L").2.y;
             let (_, _, tail_base, tail_tip) = find("Tail");
             let has_tail = tail_tip.distance_squared(*tail_base) > 1e-8;
-            (hips_base, thigh_y, shoulder_y, *tail_base, has_tail)
+            (hips_base, *tail_base, has_tail)
         });
         let mut fixed = Vec::new();
         for part in self.parts.iter().filter(|p| p.atlas == 0) {
@@ -1388,19 +1387,16 @@ impl ExportModel {
                 let p = Vec3::from_array(v.p);
                 points.push(p);
                 let raw = (length - self.fur_cap).max(0.);
-                let rise = if let Some((hips_base, thigh_y, shoulder_y, tail_base, has_tail)) = upright_marks {
+                let rise = if let Some((hips_base, tail_base, has_tail)) = upright_marks {
+                    // An Angora is a ball of wool with a bare face and paws, upright too. The coat
+                    // keeps its full round; `humanoid::stand` sets the arms where they clear it.
                     let n = Vec3::from_array(v.n).normalize_or_zero();
-                    let under_rump = 1.0 - 0.85 * (1.0 - smoothstep(thigh_y + 0.02, thigh_y + 0.38, p.y)) * smoothstep(0.08, -0.55, n.y);
-                    let arm_y = smoothstep(thigh_y + 0.05, thigh_y + 0.45, p.y) * (1.0 - smoothstep(shoulder_y - 0.25, shoulder_y + 0.05, p.y));
-                    let arm_x = smoothstep(-0.24, -0.02, p.x - hips_base.x) * (1.0 - smoothstep(0.16, 0.34, p.x - hips_base.x));
-                    let arm_clear = 1.0 - 0.68 * arm_y * arm_x * smoothstep(0.30, 0.85, n.z.abs());
-                    let rear_trim = 1.0 - 0.46 * smoothstep(-0.15, -0.75, n.x) * (1.0 - smoothstep(thigh_y + 0.55, shoulder_y - 0.05, p.y));
                     let tail_clear = if has_tail && p.x < hips_base.x - 0.15 {
                         0.25 + 0.75 * smoothstep(0.08, 0.26, Vec2::new(p.y - tail_base.y, p.z - tail_base.z).length())
                     } else {
                         1.0
                     };
-                    n * (raw * 0.78 * under_rump * arm_clear * rear_trim * tail_clear)
+                    n * (raw * 1.1 * tail_clear)
                 } else {
                     Vec3::from_array(v.groom).normalize_or_zero() * raw
                 };
@@ -1619,7 +1615,7 @@ mod tests {
     }
 
     #[test]
-    fn standing_wool_loft_clears_arms_and_exposes_tail() {
+    fn standing_wool_stays_round_with_arms_and_tail_clear() {
         let positions = |m: &ExportModel| m.parts.iter().flat_map(|p| &p.vertices).map(|v| v.p).collect::<Vec<_>>();
         // Short-coated standing mountain hare stays untouched by loft.
         let mut hare = ExportModel::build_standing(&crate::head_export::preset("mountain"), 16_000);
@@ -1628,11 +1624,12 @@ mod tests {
         assert_eq!(before_hare, positions(&hare));
 
         let mut angora = ExportModel::build_standing(&crate::head_export::preset("angora"), 16_000);
-        let (thigh_y, shoulder_y, tail_base, _tail_tip) = {
+        let (thigh_y, shoulder, hand, tail_base) = {
             let stance = angora.stance.as_ref().unwrap();
             let find_b = |n: &str| stance.bones.iter().find(|b| b.0 == n).unwrap();
-            (find_b("Thigh.L").2.y, find_b("UpperArm.L").2.y, find_b("Tail").2, find_b("Tail").3)
+            (find_b("Thigh.L").2.y, find_b("UpperArm.L").2, find_b("Hand.L").3, find_b("Tail").2)
         };
+        let shoulder_y = shoulder.y;
         let trunk_max_x = |m: &ExportModel| m.parts.iter().filter(|p| p.name == "body").flat_map(|p| &p.vertices)
             .filter(|v| v.p[1] >= thigh_y + 0.15 && v.p[1] <= shoulder_y - 0.10)
             .map(|v| v.p[0]).fold(f32::NEG_INFINITY, f32::max);
@@ -1640,10 +1637,14 @@ mod tests {
         angora.loft(&CoatState::default());
         let loft_front = trunk_max_x(&angora);
         let body = angora.parts.iter().find(|p| p.name == "body").unwrap();
-        let arm_corridor_z = body.vertices.iter()
-            .filter(|v| v.p[1] >= thigh_y + 0.35 && v.p[1] <= shoulder_y - 0.25 && v.p[0] >= -0.15 && v.p[0] <= 0.25)
+        // Half the width of the flank, and the hand with the arm lowered 72 degrees as in an idle pose.
+        let flank = |low: f32, high: f32, front: f32| body.vertices.iter()
+            .filter(|v| v.p[1] >= low && v.p[1] <= high && v.p[0] >= front - 0.05)
             .map(|v| v.p[2].abs())
             .fold(0f32, f32::max);
+        let (down, out) = 72f32.to_radians().sin_cos();
+        let reach = (hand - shoulder).length();
+        let (hand_y, hand_z) = (shoulder.y - reach * down, shoulder.z.abs() + reach * out);
         let is_tail = |w: &[(u16, f32); 4]| w.iter().any(|&(b, wt)| b == 18 && wt > 0.5);
         let tail_skin_rear = body.vertices.iter().zip(&body.skin)
             .filter(|(_, w)| is_tail(w))
@@ -1654,7 +1655,11 @@ mod tests {
             .map(|(v, _)| v.p[0])
             .fold(f32::INFINITY, f32::min);
         assert!(loft_front > bare_front + 0.05, "front plush lost: {bare_front} -> {loft_front}");
-        assert!(arm_corridor_z < 0.36, "arm corridor flank too wide: {arm_corridor_z}");
+        let widest = flank(thigh_y + 0.35, shoulder_y - 0.25, -1.0);
+        // The trimmed flank of the former coat stayed under 0.36.
+        assert!(widest > 0.39, "flank wool cut away: {widest}");
+        let beside = flank(hand_y - 0.05, hand_y + 0.05, shoulder.x);
+        assert!(hand_z > beside + 0.03, "lowered hand buried: {hand_z} in {beside}");
         assert!(tail_skin_rear < rump_rear_at_tail_y - 0.04, "tail buried: tail_skin_rear={tail_skin_rear} vs rump_rear={rump_rear_at_tail_y}");
     }
 

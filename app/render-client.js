@@ -223,7 +223,7 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,
      return true;
    }
  };
- for(const op of ["set_normal_view","set_coat_choice","set_background","set_crouch",
+ for(const op of ["set_normal_view","set_coat_choice","set_background","set_daylight","set_crouch",
    "set_ear_shape","set_shape","set_design","set_palette","set_markings","set_pattern","set_comparing"]){
    view[op]=(...args)=>{
      next=null;

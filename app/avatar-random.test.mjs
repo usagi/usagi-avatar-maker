@@ -52,7 +52,7 @@ test("seed and revision support the unsigned 32-bit boundaries", () => {
 test("version 3 covers all nine samples and varies face and dewlap independently of ear width", () => {
   const seen = new Set();
   for (let seed = 0; seed < 1000; seed++) {
-    const r = rollAvatar(seed);
+    const r = rollAvatar(seed, 0, 3);
     for (const b of r.bases) {
       seen.add(b.id);
       assert.ok(b.weight >= 1 && b.weight <= 5);
@@ -69,4 +69,22 @@ test("version 3 covers all nine samples and varies face and dewlap independently
   assert.deepEqual(example.face, {eye: 98, muzzle: 98, cheek: 101});
   assert.equal(example.dewlap, 31);
   assert.deepEqual(example.bases, [{id:"lepus-brachyurus", version:1, weight:4}]);
+});
+
+test("version 4 changes only the colours, and draws them from real coats", () => {
+  let coloured = 0;
+  for (let seed = 0; seed < 5000; seed++) {
+    const old = rollAvatar(seed, 0, 3), now = rollAvatar(seed, 0, 4);
+    assert.deepEqual({...now, generation: old.generation, palette: old.palette}, old);
+    for (const season of ["summer", "winter"]) {
+      assert.equal(now.palette[season] === null, old.palette[season] === null);
+      if (now.palette[season] === null) continue;
+      assert.match(now.palette[season], /^#[0-9a-f]{6}$/);
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(now.palette[season].slice(i, i + 2), 16));
+      // Never green, blue, pink or purple: red leads, then green, then blue, and only fawns are strong.
+      assert.ok(r >= g && g >= b && r - b <= 96, now.palette[season]);
+      coloured++;
+    }
+  }
+  assert.ok(coloured > 4000);
 });

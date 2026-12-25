@@ -4,6 +4,9 @@
 //! Reserve highlight headroom in the VRM atlases only. Some MToon receivers
 //! add direct and ambient contributions in display space before clipping.
 
+//! `unavatar` writes the same rabbit for U.N. Avatar, which draws lilToon fur itself: the file adds
+//! the maps of the fur and a tangent frame, and names springs and face shapes its way.
+
 use crate::bake;
 use crate::export::{ExportModel, Textures};
 use crate::package::METRES_PER_UNIT;
@@ -123,8 +126,93 @@ impl Buffer {
     }
 }
 
+/// One chain that sways: its name, its first bone, and for each joint the node with its hit radius,
+/// stiffness, gravity and drag. The last joint is the tip and has none.
+struct Spring {
+    name: String,
+    root: usize,
+    joints: Vec<(usize, Option<[f32; 4]>)>,
+}
+
+/// A face shape of the file: its name, the shapes of the model it adds up, and the side it is kept to.
+type Shape<'a> = (&'a str, Vec<(&'a str, f32)>, Option<f32>);
+
+/// The spots the strands of fur grow from: even noise that repeats without a seam, made here so
+/// that the file carries no picture of anyone else's.
+fn strands() -> bake::Image {
+    const SIZE: usize = 128;
+    let mut seed = 0x2545_f491u32;
+    let raw: Vec<f32> = (0..SIZE * SIZE).map(|_| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed as f32 / u32::MAX as f32
+    }).collect();
+    let at = |x: usize, y: usize| raw[(y % SIZE) * SIZE + x % SIZE];
+    let mut soft: Vec<(f32, usize)> = (0..SIZE * SIZE).map(|i| {
+        let (x, y) = (i % SIZE + SIZE, i / SIZE + SIZE);
+        let sides = at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1);
+        let corners = at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1);
+        (at(x, y) + 0.35 * sides + 0.12 * corners, i)
+    }).collect();
+    // Every level takes the same share of the picture.
+    soft.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut rgba = vec![255; 4 * SIZE * SIZE];
+    for (rank, &(_, i)) in soft.iter().enumerate() {
+        rgba[4 * i..4 * i + 3].fill((rank * 256 / (SIZE * SIZE)) as u8);
+    }
+    bake::Image { size: SIZE as u32, rgba }
+}
+
+/// Tangents along u, with the side that makes the second axis run up the picture, as lilToon reads the lay.
+fn tangents(positions: &[[f32; 3]], normals: &[[f32; 3]], uv: &[[f32; 2]], indices: &[u32]) -> Vec<[f32; 4]> {
+    let mut along = vec![(Vec3::ZERO, Vec3::ZERO); positions.len()];
+    for t in indices.chunks_exact(3) {
+        let [a, b, c] = [0, 1, 2].map(|k| t[k] as usize);
+        let edge = |i: usize| Vec3::from_array(positions[i]) - Vec3::from_array(positions[a]);
+        let step = |i: usize| [uv[i][0] - uv[a][0], uv[i][1] - uv[a][1]];
+        let (e, f, s, t) = (edge(b), edge(c), step(b), step(c));
+        let area = s[0] * t[1] - t[0] * s[1];
+        if area.abs() < 1e-12 { continue; }
+        let (u, v) = ((e * t[1] - f * s[1]) / area, (f * s[0] - e * t[0]) / area);
+        for i in [a, b, c] { along[i].0 += u; along[i].1 += v; }
+    }
+    along.iter().zip(normals).map(|(&(u, v), n)| {
+        let n = Vec3::from_array(*n);
+        let u = (u - n * n.dot(u)).normalize_or(n.any_orthonormal_vector());
+        // v runs down the picture in glTF.
+        u.extend(if n.cross(u).dot(-v) < 0. { -1. } else { 1. }).to_array()
+    }).collect()
+}
+
+/// The materials for U.N. Avatar: the values `LagomorphRigImporter.cs` gives lilToon in Unity.
+/// `reach` is the length of the longest hair and `edge` the side of the coat atlas, both in metres.
+fn liltoon(wool: f32, reach: f32, edge: f32) -> Vec<String> {
+    let mix = |a: f32, b: f32| a + (b - a) * wool;
+    let repeats = edge / mix(1. / 256., 1. / 7.);
+    let shade = r#""_UseShadow":1,"_ShadowStrength":1,"_ShadowBorder":0.75,"_ShadowBlur":0.5,"_ShadowReceive":0"#;
+    let colours = r#""colorParams":{"_ShadowColor":[0.5,0.5,0.5,1],"_Shadow2ndColor":[0,0,0,0],"_ShadowBorderColor":[0,0,0,1]}"#;
+    let entry = |name: &str, texture: usize, both: bool, extras: String| format!(
+        r#"{{"name":"{name}","pbrMetallicRoughness":{{"baseColorTexture":{{"index":{texture}}},"metallicFactor":0,"roughnessFactor":1}},"alphaMode":"OPAQUE","doubleSided":{both},"extras":{{"UN_avatar_material":{{"family":"liltoon","unMaterialModel":"UNToon",{colours},{extras}}}}}}}"#);
+    let fur = format!(
+        r#""sourceShader":"Hidden/lilToonFurTwoPass","floatParams":{{{shade},"_UseFur":1,"_FurLayerNum":3,"_FurVectorScale":1,"_FurGravity":0,"_FurAO":0.2,"_FurRootOffset":{},"_FurCutoutLength":{},"_FurRandomize":{},"_Cutoff":0.001,"_Cull":2,"_FurCull":0,"_FlipNormal":0,"_FurNoiseTiling":{repeats}}},"vectorParams":{{"_FurVector":[0,0,1,{reach}]}},"untoon":{{"furLengthMaskTextureIndex":2,"furVectorTextureIndex":3,"furNoiseMaskTextureIndex":4}}"#,
+        mix(-1., -0.7), mix(0.8, 0.39), 0.34 * wool);
+    // As in lilToon, the skin shows its front alone and the strands both of their sides, lit alike.
+    // U.N. Avatar 2.4.0 reads no `_FurCull` and leaves out the strands that face away.
+    vec![entry("Coat", 0, false, fur), entry("Parts", 1, true, format!(r#""sourceShader":"lilToon","floatParams":{{{shade}}},"untoon":{{}}"#))]
+}
+
 /// The VRM file of a rabbit built with `ExportModel::build_standing`.
 pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highlights: bool) -> Result<Vec<u8>, String> {
+    write(model, textures, meta, protect_highlights, false)
+}
+
+/// The same rabbit for U.N. Avatar, with its fur.
+pub fn unavatar(model: &ExportModel, textures: &Textures, meta: &Meta) -> Result<Vec<u8>, String> {
+    write(model, textures, meta, false, true)
+}
+
+fn write(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highlights: bool, furred: bool) -> Result<Vec<u8>, String> {
     if let Some(png) = meta.thumbnail_png {
         validate_square_png(png)?;
     }
@@ -152,13 +240,8 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         idx
     };
 
-    // Build VRMC_springBone chains for ears (including EarFlex when present) and tail.
-    let joint_json = |node: usize, hit_radius: f32, stiffness: f32, gravity_power: f32, drag_force: f32| {
-        format!(
-            r#"{{"node":{node},"hitRadius":{hit_radius},"stiffness":{stiffness},"gravityPower":{gravity_power},"gravityDir":[0,-1,0],"dragForce":{drag_force}}}"#
-        )
-    };
-    let mut ear_springs: Vec<(String, Vec<String>)> = Vec::new();
+    // Build spring chains for ears (including EarFlex when present) and tail.
+    let mut springs: Vec<Spring> = Vec::new();
     let mut ear_segments: Vec<(Vec3, Vec3)> = Vec::new();
     let mut max_ear_hit_radius: f32 = 0.0;
     for side in ["L", "R"] {
@@ -179,29 +262,29 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
             ear_segments.push((Vec3::from_array(at[flex]), Vec3::from_array(tip_at[flex])));
             max_ear_hit_radius = max_ear_hit_radius.max(0.025).max(0.022);
             vec![
-                joint_json(ear_idx, 0.025, 1.8, 0.10, 0.60),
-                joint_json(flex, 0.022, 1.0, 0.18, 0.55),
-                format!(r#"{{"node":{tip_node}}}"#),
+                (ear_idx, Some([0.025, 1.8, 0.10, 0.60])),
+                (flex, Some([0.022, 1.0, 0.18, 0.55])),
+                (tip_node, None),
             ]
         } else if model.morphology.ear_carriage >= 1.0 {
             ear_segments.push((Vec3::from_array(at[ear_idx]), Vec3::from_array(tip_at[ear_idx])));
             max_ear_hit_radius = max_ear_hit_radius.max(0.028);
             vec![
-                joint_json(ear_idx, 0.028, 1.2, 0.15, 0.60),
-                format!(r#"{{"node":{tip_node}}}"#),
+                (ear_idx, Some([0.028, 1.2, 0.15, 0.60])),
+                (tip_node, None),
             ]
         } else {
             ear_segments.push((Vec3::from_array(at[ear_idx]), Vec3::from_array(tip_at[ear_idx])));
             max_ear_hit_radius = max_ear_hit_radius.max(0.025);
             vec![
-                joint_json(ear_idx, 0.025, 2.2, 0.05, 0.65),
-                format!(r#"{{"node":{tip_node}}}"#),
+                (ear_idx, Some([0.025, 2.2, 0.05, 0.65])),
+                (tip_node, None),
             ]
         };
-        ear_springs.push((format!("Ear.{side}"), joints));
+        springs.push(Spring { name: format!("Ear.{side}"), root: ear_idx, joints });
     }
 
-    let tail_spring: Option<(String, Vec<String>)> = bone_index("Tail").and_then(|tail_idx| {
+    let tail_spring = bone_index("Tail").and_then(|tail_idx| {
         let local_tip = [
             tip_at[tail_idx][0] - at[tail_idx][0],
             tip_at[tail_idx][1] - at[tail_idx][1],
@@ -211,13 +294,7 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
             return None;
         }
         let tip_node = add_tip_node(tail_idx, "TailTip".into(), local_tip);
-        Some((
-            "Tail".into(),
-            vec![
-                joint_json(tail_idx, 0.025, 1.8, 0.08, 0.65),
-                format!(r#"{{"node":{tip_node}}}"#),
-            ],
-        ))
+        Some(Spring { name: "Tail".into(), root: tail_idx, joints: vec![(tail_idx, Some([0.025, 1.8, 0.08, 0.65])), (tip_node, None)] })
     });
 
     let mut nodes: Vec<String> = stance.bones.iter().enumerate().map(|(i, (name, parent, _, _))| {
@@ -233,7 +310,12 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
     for (name, t) in &extra_nodes {
         nodes.push(format!(r#"{{"name":{},"translation":[{},{},{}]}}"#, quote(name), t[0], t[1], t[2]));
     }
-    let roots: Vec<String> = stance.bones.iter().enumerate().filter(|(_, b)| b.1 < 0).map(|(i, _)| i.to_string()).chain([skin_node.to_string()]).collect();
+    let mut roots: Vec<String> = stance.bones.iter().enumerate().filter(|(_, b)| b.1 < 0).map(|(i, _)| i.to_string()).chain([skin_node.to_string()]).collect();
+    if furred {
+        // One node holds the whole rabbit: U.N. Avatar names bones by their path below it.
+        nodes.push(format!(r#"{{"name":"Usagi","children":[{}]}}"#, roots.join(",")));
+        roots = vec![(nodes.len() - 1).to_string()];
+    }
     let inverse: Vec<[f32; 16]> = at.iter().map(|p| [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., -p[0], -p[1], -p[2], 1.]).collect();
     let inverse_bind = buffer.floats(&inverse, false, None);
 
@@ -244,10 +326,22 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         for s in &p.shapes { if !shapes.contains(&s.0) { shapes.push(s.0); } }
     }
     let has_blink = shapes.contains(&"blink");
-    if has_blink {
-        shapes.push("blinkLeft");
-        shapes.push("blinkRight");
+    let mut made: Vec<Shape> = Vec::new();
+    if furred {
+        // U.N. Avatar drives a face by the names of perfect sync.
+        if has_blink {
+            made.push(("eyeBlinkLeft", vec![("blink", 1.)], Some(-1.)));
+            made.push(("eyeBlinkRight", vec![("blink", 1.)], Some(1.)));
+        }
+        if shapes.contains(&"lip") { made.push(("jawOpen", vec![("lip", 1.), ("nostril", 0.35)], None)); }
+    } else {
+        made.extend(shapes.iter().map(|&s| (s, vec![(s, 1.)], None)));
+        if has_blink {
+            made.push(("blinkLeft", vec![("blink", 1.)], Some(-1.)));
+            made.push(("blinkRight", vec![("blink", 1.)], Some(1.)));
+        }
     }
+    let shapes: Vec<&str> = made.iter().map(|s| s.0).collect();
     let mut primitives = Vec::new();
     for atlas in 0..model.atlases.len() {
         let parts: Vec<_> = model.parts.iter().filter(|p| p.atlas == atlas).collect();
@@ -276,30 +370,26 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         let view = buffer.view(bytemuck::cast_slice(&indices), Some(34963));
         buffer.accessors.push(format!(r#"{{"bufferView":{view},"componentType":5125,"count":{},"type":"SCALAR"}}"#, indices.len()));
         let index = buffer.accessors.len() - 1;
+        let tangent = if furred {
+            format!(r#","TANGENT":{}"#, buffer.floats(&tangents(&positions, &normals, &uv, &indices), false, Some(34962)))
+        } else { String::new() };
         // Every primitive of a mesh carries every shape, moved or not.
         // In model coordinates, v.p[2] < 0 is the rabbit's left (VRM +x), > 0 is right (VRM -x).
-        let targets: Vec<String> = shapes.iter().map(|shape| {
+        let targets: Vec<String> = made.iter().map(|(_, sources, side)| {
             let moved: Vec<[f32; 3]> = parts.iter().flat_map(|p| {
-                let side_mask: Option<f32> = match *shape {
-                    "blinkLeft" => Some(-1.0),
-                    "blinkRight" => Some(1.0),
-                    _ => None,
-                };
-                let lookup = if side_mask.is_some() { "blink" } else { *shape };
-                match p.shapes.iter().find(|s| s.0 == lookup) {
-                    Some(s) => s.1.iter().zip(&p.vertices).map(|(d, v)| {
-                        match side_mask {
-                            Some(sign) if v.p[2] * sign <= 0.0 => [0.; 3],
-                            _ => place(*d),
-                        }
-                    }).collect(),
-                    None => vec![[0.; 3]; p.vertices.len()],
+                let mut sum = vec![Vec3::ZERO; p.vertices.len()];
+                for (source, weight) in sources {
+                    let Some(shape) = p.shapes.iter().find(|s| s.0 == *source) else { continue };
+                    for ((to, d), v) in sum.iter_mut().zip(&shape.1).zip(&p.vertices) {
+                        if side.is_none_or(|sign| v.p[2] * sign > 0.) { *to += Vec3::from_array(*d) * *weight; }
+                    }
                 }
+                sum.into_iter().map(|d| if d == Vec3::ZERO { [0.; 3] } else { place(d.to_array()) })
             }).collect();
             format!(r#"{{"POSITION":{}}}"#, buffer.floats(&moved, true, Some(34962)))
         }).collect();
         primitives.push(format!(
-            r#"{{"attributes":{{"POSITION":{position},"NORMAL":{normal},"TEXCOORD_0":{texcoord},"JOINTS_0":{joint},"WEIGHTS_0":{weight}}},"indices":{index},"material":{atlas},"targets":[{}]}}"#,
+            r#"{{"attributes":{{"POSITION":{position},"NORMAL":{normal},"TEXCOORD_0":{texcoord},"JOINTS_0":{joint},"WEIGHTS_0":{weight}{tangent}}},"indices":{index},"material":{atlas},"targets":[{}]}}"#,
             targets.join(",")));
     }
 
@@ -312,6 +402,14 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         let view = buffer.view(&png, None);
         format!(r#"{{"name":"{name}","bufferView":{view},"mimeType":"image/png"}}"#)
     }).collect();
+    let looks = furred.then(|| {
+        for (name, image) in [("FurLength", &textures.length), ("FurLay", &textures.lay), ("FurStrands", &strands())] {
+            let view = buffer.view(&bake::png(image), None);
+            images.push(format!(r#"{{"name":"{name}","bufferView":{view},"mimeType":"image/png"}}"#));
+        }
+        let atlas = &model.atlases[0];
+        liltoon(model.wool_fraction(), textures.longest * unit, atlas.size as f32 / atlas.texels_per_unit * unit)
+    });
     let thumbnail_field = if let Some(png) = meta.thumbnail_png {
         let thumb_index = images.len();
         let view = buffer.view(png, None);
@@ -323,9 +421,9 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
     // MToon has no fur: the coat is its colour on the skin, with long hair carried as shape
     // (`ExportModel::loft`). Keep a softer shadow floor and slight negative shift aligned with
     // `lilToon` so lit/unlit transitions avoid harsh banding on white coats and dark pelt areas.
-    let materials: Vec<String> = ["Coat", "Parts"].iter().enumerate().map(|(i, name)| format!(
+    let materials: Vec<String> = if let Some(looks) = &looks { looks.clone() } else { ["Coat", "Parts"].iter().enumerate().map(|(i, name)| format!(
         r#"{{"name":"{name}","pbrMetallicRoughness":{{"baseColorTexture":{{"index":{i}}},"metallicFactor":0,"roughnessFactor":1}},"alphaMode":"OPAQUE","doubleSided":{},"extensions":{{"KHR_materials_unlit":{{}},"VRMC_materials_mtoon":{{"specVersion":"1.0","shadeColorFactor":[0.34,0.34,0.34],"shadeMultiplyTexture":{{"index":{i}}},"shadingShiftFactor":-0.15,"shadingToonyFactor":0.1,"giEqualizationFactor":0.9}}}}}}"#,
-        i == 1)).collect();
+        i == 1)).collect() };
 
     // Midway between the eyes, from the head bone: where the avatar looks from.
     let head = stance.human.iter().find(|h| h.0 == "Head").and_then(|h| bone_index(&h.1)).expect("head");
@@ -348,22 +446,18 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         None
     };
 
-    let mut spring_entries: Vec<String> = Vec::new();
-    let ear_collider_field = if head_collider_radius.is_some() { r#","colliderGroups":[0]"# } else { "" };
-    for (name, joints) in &ear_springs {
-        spring_entries.push(format!(
-            r#"{{"name":{},"joints":[{}]{ear_collider_field}}}"#,
-            quote(name),
-            joints.join(",")
-        ));
-    }
-    if let Some((name, joints)) = &tail_spring {
-        spring_entries.push(format!(
-            r#"{{"name":{},"joints":[{}]}}"#,
-            quote(name),
-            joints.join(",")
-        ));
-    }
+    let ears = springs.len();
+    springs.extend(tail_spring);
+    let spring_entries: Vec<String> = springs.iter().enumerate().map(|(i, spring)| {
+        let joints: Vec<String> = spring.joints.iter().map(|&(node, sway)| match sway {
+            Some([hit_radius, stiffness, gravity_power, drag_force]) => format!(
+                r#"{{"node":{node},"hitRadius":{hit_radius},"stiffness":{stiffness},"gravityPower":{gravity_power},"gravityDir":[0,-1,0],"dragForce":{drag_force}}}"#),
+            None => format!(r#"{{"node":{node}}}"#),
+        }).collect();
+        // Only the ears can meet the head.
+        let meets = if i < ears && head_collider_radius.is_some() { r#","colliderGroups":[0]"# } else { "" };
+        format!(r#"{{"name":{},"joints":[{}]{meets}}}"#, quote(&spring.name), joints.join(","))
+    }).collect();
     let has_spring_bone = !spring_entries.is_empty();
     let spring_bone_ext = if has_spring_bone {
         let collider_part = match head_collider_radius {
@@ -423,10 +517,45 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
         .collect();
     let names: Vec<String> = shapes.iter().map(|s| quote(s)).collect();
     let joints: Vec<String> = (0..stance.bones.len()).map(|i| i.to_string()).collect();
-    let extensions_used = if has_spring_bone {
+    let extensions_used = if furred {
+        r#""UN_avatar","USAGI_avatar""#
+    } else if has_spring_bone {
         r#""VRMC_vrm","VRMC_springBone","VRMC_materials_mtoon","KHR_materials_unlit","USAGI_avatar""#
     } else {
         r#""VRMC_vrm","VRMC_materials_mtoon","KHR_materials_unlit","USAGI_avatar""#
+    };
+
+    let avatar = if furred {
+        // U.N. Avatar finds bones by their path, and reads offsets with x mirrored, as Unity has it.
+        let path = |mut i: usize| {
+            let mut names = vec![stance.bones[i].0.as_str()];
+            while stance.bones[i].1 >= 0 { i = stance.bones[i].1 as usize; names.push(&stance.bones[i].0); }
+            names.reverse();
+            names.join("/")
+        };
+        let bones: Vec<String> = stance.human.iter().map(|(human, bone)| format!(r#""{}":{}"#, human_name(human), quote(&path(bone_index(bone).expect("bone of the human map"))))).collect();
+        let dynamics: Vec<String> = springs.iter().filter_map(|spring| {
+            let [radius, stiffness, gravity, drag] = spring.joints[0].1?;
+            Some(format!(r#"{{"id":{0},"name":{0},"source":"vrm_spring_bone","enabled":true,"roots":[{1}],"stiffness":{stiffness},"drag":{drag},"gravityPower":{gravity},"gravity":[0,-1,0],"radius":{radius}}}"#, quote(&spring.name), spring.root))
+        }).collect();
+        let colliders = head_collider_radius.map_or(String::new(), |(at, radius)| format!(
+            r#"{{"id":"head","node":{{"path":{}}},"shape":"sphere","offset":[{},{},{}],"radius":{radius}}}"#, quote(&path(head)), -at.x, at.y, at.z));
+        format!(
+            r#""UN_avatar":{{"specVersion":"0.1.0","manifest":{{"generator":"Usagi Avatar Maker","sourceType":"gltf"}},"humanoid":{{{}}},"dynamics":[{}],"colliders":[{colliders}],"provenance":{{"name":{},"authors":[{}],"licenseUrl":{}}}}}"#,
+            bones.join(","), dynamics.join(","), quote(meta.name), quote(meta.author), quote(meta.terms_url))
+    } else {
+        format!(
+            concat!(
+                r#""VRMC_vrm":{{"specVersion":"1.0","#,
+                r#""meta":{{"name":{name},"version":{version},"authors":[{author}],"licenseUrl":"https://vrm.dev/licenses/1.0/","otherLicenseUrl":{terms_url}{thumbnail_field},{permissions}}},"#,
+                r#""humanoid":{{"humanBones":{{{humans}}}}},"#,
+                r#""expressions":{{"preset":{{{preset}}},"custom":{{{custom}}}}},"#,
+                r#""lookAt":{{"offsetFromHeadBone":[{gx},{gy},{gz}],"type":"bone"}}}}{spring_bone_ext}"#,
+            ),
+            name = quote(meta.name), version = quote(meta.version), author = quote(meta.author), terms_url = quote(meta.terms_url), thumbnail_field = thumbnail_field, permissions = PERMISSIONS,
+            humans = humans.join(","), preset = preset.join(","), custom = custom.join(","), gx = gaze.x, gy = gaze.y, gz = gaze.z,
+            spring_bone_ext = spring_bone_ext,
+        )
     };
 
     let json = format!(
@@ -436,22 +565,19 @@ pub fn vrm(model: &ExportModel, textures: &Textures, meta: &Meta, protect_highli
             r#""scene":0,"scenes":[{{"nodes":[{roots}]}}],"nodes":[{nodes}],"#,
             r#""meshes":[{{"name":"Rabbit","primitives":[{primitives}],"extras":{{"targetNames":[{names}]}}}}],"#,
             r#""skins":[{{"inverseBindMatrices":{inverse_bind},"joints":[{skin_joints}]}}],"#,
-            r#""materials":[{materials}],"textures":[{{"sampler":0,"source":0}},{{"sampler":0,"source":1}}],"#,
-            r#""samplers":[{{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33071}}],"images":[{images}],"#,
+            r#""materials":[{materials}],"textures":[{texture_list}],"#,
+            r#""samplers":[{{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33071}}{strand_sampler}],"images":[{images}],"#,
             r#""accessors":[{accessors}],"bufferViews":[{views}],"buffers":[{{"byteLength":{length}}}],"#,
-            r#""extensions":{{"USAGI_avatar":{{"data":{code}}},"VRMC_vrm":{{"specVersion":"1.0","#,
-            r#""meta":{{"name":{name},"version":{version},"authors":[{author}],"licenseUrl":"https://vrm.dev/licenses/1.0/","otherLicenseUrl":{terms_url}{thumbnail_field},{permissions}}},"#,
-            r#""humanoid":{{"humanBones":{{{humans}}}}},"#,
-            r#""expressions":{{"preset":{{{preset}}},"custom":{{{custom}}}}},"#,
-            r#""lookAt":{{"offsetFromHeadBone":[{gx},{gy},{gz}],"type":"bone"}}}}{spring_bone_ext}}}}}"#,
+            r#""extensions":{{"USAGI_avatar":{{"data":{code}}},{avatar}}}}}"#,
         ),
         extensions_used = extensions_used,
         roots = roots.join(","), nodes = nodes.join(","), primitives = primitives.join(","), names = names.join(","),
         inverse_bind = inverse_bind, skin_joints = joints.join(","), materials = materials.join(","), images = images.join(","),
         accessors = buffer.accessors.join(","), views = buffer.views.join(","), length = buffer.bytes.len(),
-        name = quote(meta.name), version = quote(meta.version), author = quote(meta.author), code = quote(meta.code), terms = quote(meta.terms), terms_url = quote(meta.terms_url), thumbnail_field = thumbnail_field, permissions = PERMISSIONS,
-        humans = humans.join(","), preset = preset.join(","), custom = custom.join(","), gx = gaze.x, gy = gaze.y, gz = gaze.z,
-        spring_bone_ext = spring_bone_ext,
+        code = quote(meta.code), terms = quote(meta.terms), avatar = avatar,
+        // The noise of the strands repeats, and lilToon reads it with the sampler of the coat.
+        texture_list = (0..if furred { 5 } else { 2 }).map(|i| format!(r#"{{"sampler":{},"source":{i}}}"#, u8::from(furred && matches!(i, 0 | 4)))).collect::<Vec<_>>().join(","),
+        strand_sampler = if furred { r#",{"magFilter":9729,"minFilter":9987,"wrapS":10497,"wrapT":10497}"# } else { "" },
     );
 
     // Binary glTF: a header, the JSON padded with spaces, the buffer padded with zeros.
@@ -714,6 +840,44 @@ mod tests {
         }
         assert!(!moved_left_x.is_empty() && moved_left_x.iter().all(|&x| x > 0.0));
         assert!(!moved_right_x.is_empty() && moved_right_x.iter().all(|&x| x < 0.0));
+    }
+
+    #[test]
+    fn unavatar_carries_the_fur_and_names_that_resolve() {
+        let model = crate::export::ExportModel::build_standing(&crate::species::shape("angora").unwrap(), 8_000);
+        let textures = model.bake(&Default::default());
+        let file = super::unavatar(&model, &textures, &meta(None)).unwrap();
+        let (json, bin) = parse_glb_json(&file);
+        assert!(!json.contains("VRMC_") && json.contains(r#""USAGI_avatar":{"data":"#));
+        assert_eq!(json.matches(r#""TANGENT":"#).count(), 2);
+        assert_eq!(json.matches(r#""mimeType":"image/png""#).count(), 5);
+        // Coat and strands repeat.
+        assert_eq!(json.matches(r#"{"sampler":0,"source":"#).count(), 3);
+        assert!(json.contains(r#"{"sampler":1,"source":0}"#) && json.contains(r#"{"sampler":1,"source":4}"#));
+        assert!(json.contains(r#""targetNames":["eyeBlinkLeft","eyeBlinkRight","jawOpen"]"#));
+        // Bones are found by their path from the root; every part of it is the name of a node.
+        let head = r#""head":"Hips/Spine/Chest/Neck/Head""#;
+        assert!(json.contains(head));
+        assert!(json.contains(r#"{"name":"Usagi","children":["#));
+        // Ears that lie close to the head leave no room for its collider.
+        assert_eq!(json.contains(r#""id":"head""#), json.contains(r#""node":{"path":"Hips/Spine/Chest/Neck/Head"}"#));
+        for spring in ["Ear.L", "Ear.R", "Tail"] { assert!(json.contains(&format!(r#""id":"{spring}""#))); }
+        // The species reader knows neither yes-or-no values nor escapes; the rest is plain JSON.
+        crate::json::parse(json.trim_end().replace("true", "1").replace("false", "0").replace("\\n", " ").as_str()).unwrap();
+        assert!(!bin.is_empty());
+    }
+
+    #[test]
+    fn tangent_frames_are_unit_and_run_up_the_picture() {
+        // A square in the x-y plane, facing +z, whose picture is upright: v = 0 at the top.
+        let positions = [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]];
+        let uv = [[0., 1.], [1., 1.], [1., 0.], [0., 0.]];
+        for t in super::tangents(&positions, &[[0., 0., 1.]; 4], &uv, &[0, 1, 2, 0, 2, 3]) {
+            assert!((t[0] - 1.).abs() < 1e-6 && t[1].abs() < 1e-6 && t[2].abs() < 1e-6 && t[3] == 1., "{t:?}");
+        }
+        let noise = super::strands();
+        let mean = noise.rgba.chunks_exact(4).map(|p| p[0] as f32).sum::<f32>() / (noise.size * noise.size) as f32;
+        assert!((mean - 127.5).abs() < 1.);
     }
 
     #[test]

@@ -59,7 +59,7 @@ namespace UsagiNetwork.Lagomorphs
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
-            if (imported.Any(p => p.EndsWith(Suffix) || p.EndsWith("/UAMFleece.txt") || p.EndsWith("/UAMSeat.txt"))) EditorApplication.delayCall += BuildMissing;
+            if (imported.Any(p => p.EndsWith(Suffix) || p.EndsWith("/UAMFleece.txt") || p.EndsWith("/UAMSeat.txt") || p.EndsWith("/FurLay.png"))) EditorApplication.delayCall += BuildMissing;
         }
 
         /// Build every rabbit whose prefab is missing or older than its data.
@@ -74,6 +74,11 @@ namespace UsagiNetwork.Lagomorphs
                     var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Beside(path, "Rabbit Mesh.asset"));
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Beside(path, "Rabbit.prefab"));
                     if (mesh == null || prefab == null || mesh.name != Stamp(path, File.ReadAllBytes(path))) Build(path);
+                    // Importing the same rabbit again leaves it built but resets its textures. The lay of
+                    // the fur is then no longer a normal map; sizes chosen by the user are left alone.
+                    // A coat that stops at its edges, as earlier versions set it, leaves most of the body without strands.
+                    else if (AssetImporter.GetAtPath(Beside(path, "FurLay.png")) is TextureImporter lay && lay.textureType != TextureImporterType.NormalMap ||
+                        AssetImporter.GetAtPath(Beside(path, "Coat.png")) is TextureImporter coat && coat.wrapMode != TextureWrapMode.Repeat) Textures(path);
                 }
                 catch (System.Exception ex)
                 {
@@ -108,10 +113,7 @@ namespace UsagiNetwork.Lagomorphs
         public static void Build(string path)
         {
             // Texture settings first: a reimport unloads assets that nothing refers to yet.
-            Texture(Beside(path, "Coat.png"), true, false);
-            Texture(Beside(path, "FurLength.png"), false, false);
-            Texture(Beside(path, "FurLay.png"), false, true);
-            Texture(Beside(path, "Parts.png"), true, false);
+            Textures(path);
             var data = File.ReadAllBytes(path);
             var r = new BinaryReader(new MemoryStream(data));
             if (System.Text.Encoding.ASCII.GetString(r.ReadBytes(8)) != "USAGIRIG") { Debug.LogError("Not a rabbit rig: " + path); return; }
@@ -356,8 +358,9 @@ namespace UsagiNetwork.Lagomorphs
         // it was generated before it was stood up for the T-pose. The bones are turned back to
         // that, and Unity reads the result as its muscles: those values, with the body's place and
         // turn, are the sitting clip. Several go past the usual range of -1 to 1 (the spine most),
-        // which a clip may hold. The body is set down so that the lowest point of the skin is on
-        // the ground. Bones that are not human bones, the tail above all, are given as plain
+        // which a clip may hold. The body is set down so that the lowest point of the paws is on
+        // the ground; the upright legs are short, so the coat of the belly and rump gets there
+        // first, and gives way by `Press` of the height before it carries the rabbit. Bones that are not human bones, the tail above all, are given as plain
         // rotations.
         //
         // Blending from a standing clip straight into the sitting one lowers the body at an even
@@ -366,6 +369,8 @@ namespace UsagiNetwork.Lagomorphs
         // standing (the T-pose with the arms lowered) to sitting, slow at both ends, and the body
         // is at the height that puts the lowest point of the skin on the ground. The way up is the
         // same moments in the other order.
+        const float Press = .06f;
+
         static AnimationClip[] Sitting(GameObject root, Avatar avatar, SkinnedMeshRenderer skin, Transform[] bones, int[] parents, Quaternion[] back)
         {
             using var handler = new HumanPoseHandler(avatar, root.transform);
@@ -386,12 +391,23 @@ namespace UsagiNetwork.Lagomorphs
                 return d;
             }
             var order = Enumerable.Range(0, bones.Length).OrderBy(Depth).ToArray();
+            var rear = bones.Select(b => b.name.StartsWith("Foot.") || b.name.StartsWith("HindToe")).ToArray();
+            var front = bones.Select(b => b.name.StartsWith("Hand.") || b.name.StartsWith("ForeToe")).ToArray();
+            var weights = skin.sharedMesh.boneWeights;
+            float press = Press * skin.sharedMesh.bounds.size.y;
+            // How low a point of the skin reaches for the ground: the coat of the body gives way.
+            float Reach(Vector3[] v, int i)
+            {
+                int j = weights[i].boneIndex0;
+                return skin.transform.TransformPoint(v[i]).y + (rear[j] || front[j] ? 0f : press);
+            }
             // Sets the body down on the ground as it is posed, and gives the height Unity reads for it.
             System.Func<float> setDown = () =>
             {
                 var baked = new Mesh();
                 skin.BakeMesh(baked);
-                float lowest = baked.vertices.Min(v => skin.transform.TransformPoint(v).y);
+                var skinned = baked.vertices;
+                float lowest = Enumerable.Range(0, skinned.Length).Min(i => Reach(skinned, i));
                 Object.DestroyImmediate(baked);
                 bones[order[0]].position -= Vector3.up * lowest;
                 var read = new HumanPose();
@@ -400,17 +416,15 @@ namespace UsagiNetwork.Lagomorphs
             };
             foreach (int i in order) bones[i].rotation = back[i] * world[i];
             // Conversion to a T-pose changes the distance from each paw to
-            // its sole. Balance front and rear contact on the actual skin,
-            // preserving both ankle orientations and the knee bend.
-            var rear = bones.Select(b => b.name.StartsWith("Foot.") || b.name.StartsWith("HindToe")).ToArray();
-            var front = bones.Select(b => b.name.StartsWith("Hand.") || b.name.StartsWith("ForeToe")).ToArray();
-            var weights = skin.sharedMesh.boneWeights;
-            var ankles = bones.Where(b => b.name.StartsWith("Foot.")).ToArray();
+            // its sole. Balance the fore paws against whatever carries the
+            // rear, the feet or the rump, on the actual skin, preserving the way
+            // every paw lies and the knee bend.
+            var ankles = bones.Where(b => b.name.StartsWith("Foot.") || b.name.StartsWith("Hand.")).ToArray();
             var sole = ankles.Select(b => b.rotation).ToArray();
             var contact = new Mesh();
             try
             {
-                for (int pass = 0; pass < 3 && ankles.Length == 2; pass++)
+                for (int pass = 0; pass < 8 && ankles.Length == 4; pass++)
                 {
                     skin.BakeMesh(contact);
                     var v = contact.vertices;
@@ -418,13 +432,13 @@ namespace UsagiNetwork.Lagomorphs
                     for (int i = 0; i < v.Length; i++)
                     {
                         int j = weights[i].boneIndex0;
-                        if (front[j] && (fore < 0 || v[i].y < v[fore].y)) fore = i;
-                        if (rear[j] && (hind < 0 || v[i].y < v[hind].y)) hind = i;
+                        if (front[j]) { if (fore < 0 || Reach(v, i) < Reach(v, fore)) fore = i; }
+                        else if (hind < 0 || Reach(v, i) < Reach(v, hind)) hind = i;
                     }
                     if (fore < 0 || hind < 0) break;
-                    float span = v[fore].z - (ankles[0].position.z + ankles[1].position.z) * .5f;
+                    float span = v[fore].z - v[hind].z;
                     if (span <= .001f) break;
-                    float angle = Mathf.Atan2(v[fore].y - v[hind].y, span) * Mathf.Rad2Deg;
+                    float angle = Mathf.Atan2(Reach(v, fore) - Reach(v, hind), span) * Mathf.Rad2Deg;
                     if (Mathf.Abs(angle) < .01f) break;
                     bones[order[0]].rotation = Quaternion.AngleAxis(Mathf.Clamp(angle,-10,10),Vector3.right) * bones[order[0]].rotation;
                     for (int j = 0; j < ankles.Length; j++) ankles[j].rotation = sole[j];
@@ -933,17 +947,26 @@ namespace UsagiNetwork.Lagomorphs
             return old;
         }
 
-        static void Texture(string path, bool colour, bool normal)
+        static void Textures(string path)
+        {
+            // lilToon reads the noise of the strands, which repeats, with the sampler of the coat.
+            Texture(Beside(path, "Coat.png"), true, false, TextureWrapMode.Repeat);
+            Texture(Beside(path, "FurLength.png"), false, false);
+            Texture(Beside(path, "FurLay.png"), false, true);
+            Texture(Beside(path, "Parts.png"), true, false);
+        }
+
+        static void Texture(string path, bool colour, bool normal, TextureWrapMode wrap = TextureWrapMode.Clamp)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) { Debug.LogError("Missing texture: " + path); return; }
             var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (importer.textureShape != TextureImporterShape.Texture2D || importer.textureType != type || importer.sRGBTexture != colour || importer.wrapMode != TextureWrapMode.Clamp || importer.maxTextureSize != 2048 || importer.textureCompression != TextureImporterCompression.Compressed || !importer.streamingMipmaps || importer.mipmapFilter != TextureImporterMipFilter.KaiserFilter)
+            if (importer.textureShape != TextureImporterShape.Texture2D || importer.textureType != type || importer.sRGBTexture != colour || importer.wrapMode != wrap || importer.maxTextureSize != 2048 || importer.textureCompression != TextureImporterCompression.Compressed || !importer.streamingMipmaps || importer.mipmapFilter != TextureImporterMipFilter.KaiserFilter)
             {
                 importer.textureType = type;
                 importer.textureShape = TextureImporterShape.Texture2D;
                 importer.sRGBTexture = colour;
-                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.wrapMode = wrap;
                 importer.maxTextureSize = 2048;
                 importer.alphaSource = TextureImporterAlphaSource.None;
                 importer.mipmapEnabled = true;

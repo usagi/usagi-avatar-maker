@@ -87,9 +87,10 @@ export function backColours(id) {
 export function mountGuide({h, pictures, begin, finish, show, view, compose}) {
   let original, donors, trial, comparing, lastPart;
   const parts={ears:"耳",face:"顔つき",summer:"夏毛の色",winter:"冬毛の色",fur:"長さと毛質",zones:"部位の色分布"};
-  let index=0, coat="winter";
+  let index=0, coat="winter", greeting=false;
   const button=(label,onclick,cls="btn small")=>h("button",{type:"button",class:cls,onclick},label);
-  const launch=button("小さな図鑑",()=>{
+  const enter=welcome=>{
+    if(!panel.hidden)return;
     const current=begin();
     index=species.findIndex(s=>s.id===current.id);
     original=current.original;
@@ -101,9 +102,11 @@ export function mountGuide({h, pictures, begin, finish, show, view, compose}) {
     fitting.hidden=fitActions.hidden=true;
     hint.hidden=notes.hidden=actions.hidden=false;
     panel.hidden=false;
+    greeting=welcome;
     page(index);
-    back.focus({preventScroll:true});
-  },"guide-open");
+    if(!welcome)back.focus({preventScroll:true});
+  };
+  const launch=button("小さな図鑑",()=>enter(false),"guide-open");
   launch.disabled=true;
   const back=button("見本に戻る",()=>leave());
   const count=h("small"), name=h("h3"), latin=h("em"), title=h("strong"), life=h("p"), find=h("p");
@@ -214,7 +217,7 @@ export function mountGuide({h, pictures, begin, finish, show, view, compose}) {
     extra.textContent=e.extra??"";
     source.href=e.url??s.url;
     source.textContent="資料　"+(e.cite??s.cite)+" ↗";
-    hint.textContent="耳・顔・毛質・色分布を、うちの子に試せます。";
+    hint.textContent=greeting?"ページをめくって、気になる一羽から始めよう。":"耳・顔・毛質・色分布を、うちの子に試せます。";
     panel.querySelector(".guide-leaf").scrollTop=0;
     if(!fitting.hidden){ preview(false); return; }
     view("whole");
@@ -241,5 +244,6 @@ export function mountGuide({h, pictures, begin, finish, show, view, compose}) {
     if(!adopt)launch.focus({preventScroll:true});
   }
   panel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();leave()}});
-  return {launch,panel,leave,changeSeason};
+  // `enter(true)` is the front door of a first visit: the same pages, without taking the focus.
+  return {launch,panel,enter,leave,changeSeason,refresh:()=>page(index)};
 }

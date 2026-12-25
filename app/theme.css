@@ -103,3 +103,9 @@ html:lang(en) :is(#transfer,#atelier) :is(button,label,h2,h3,small){white-space:
  header.top #appearance{max-width:145px}
  header.top #language{margin-right:auto}
 }
+/* Gold marks one next step: making, until this rabbit is the person's own; then handing it over. */
+html[data-un-theme] #atelier:not([data-own]) .go>.btn.main{background:var(--raised);color:var(--ink);border-color:var(--un-boundary)}
+html[data-un-theme] #atelier:not([data-own]) .said .next-step{background:var(--un-primary);color:var(--un-on-primary)}
+/* The standing rabbit is previewed in the room of src/stage.rs, by night and by day. */
+html[data-un-theme]{--room:radial-gradient(ellipse 58% 17% at 50% 86%,#edd4a34d,#edd4a300),radial-gradient(ellipse 95% 95% at 57% 27%,#797ca7,#4d4f75 55%,#262a4a 115%)}
+html[data-un-theme=midnight-sun]{--room:radial-gradient(ellipse 58% 17% at 50% 86%,#fff9e9b8,#fff9e900),radial-gradient(ellipse 95% 95% at 57% 27%,#dfd9f0,#c3bbdb 55%,#a69dc4 115%)}

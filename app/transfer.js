@@ -1,4 +1,5 @@
 // Offer highlight protection only on VRM. The source recipe keeps its colours.
+// U.N. Avatar gets one file with the fur in it: nothing to choose, nothing to install.
 // One Unity archive per choice. Fleece applies to long coats in quadruped and humanoid rigs.
 // Edits in the export form also belong to the local draft. Shared previews
 // stay isolated until adoption. The Humanoid controller uses the fitted foot contacts.
@@ -9,6 +10,7 @@
 // The seated coat inspector is opt-in. Its camera follows the maker, and
 // the worker keeps the same baked atlas for the subsequent download.
 // Unity gestures use the seated RabbitRig in either package.
+// The model export leads; saving only the design and what each file holds come after it.
 // Handing a rabbit over as a file, and meeting one from a file.
 // A sheet beside the rabbit takes the place of the atelier's controls; the rabbit on the left is
 // the one the sheet talks about.
@@ -27,7 +29,11 @@ export const KINDS = [
     suffix: "-humanoid.unitypackage", seconds: 25, size: "約 15 MB", place: "VRChat / Unity", next: ["プロジェクトに lilToon を入れる（VRChat 用は VRChat Avatars SDK 3.x も先に導入）", "保存したファイルを Unity の画面へドラッグしてすべてインポートする", "VRChat 用は Assets / Lagomorphs 内の HumanoidRig / VRChat.prefab、素の Unity 用は HumanoidRig / Rabbit.prefab をシーンへ置く", "VRChat ではメニューから Sit / Sniff / Close Eyes を使えます。素の Unity では再生中に Animator の Parameters で Sit を切り替え（付属の立ち座りは Foot IK オフ）、しぐさ8種は RabbitRig / Rabbit.prefab で再生します。"] },
   { icon: "cube", beta:false, title: "VRM 対応アプリで使う", detail: "立ち姿。毛は色と形だけになる", chips: ["立ち姿", "毛は色と形だけ"], format: "VRM 1.0",
     suffix: ".vrm", seconds: 15, size: "約 8 MB", place: "VRM 対応アプリ", next: ["VRM 1.0 に対応したアプリを開く", "保存したファイルを読み込む"] },
+  { icon: "stage-star", beta:false, title: "U.N. Avatar で使う", detail: "立ち姿。毛つきのまま配信や通話へ", chips: ["立ち姿", "毛つき"], format: "U.N. Avatar の舞台へ",
+    suffix: ".unavatar", seconds: 15, size: "約 9 MB", place: "U.N. Avatar 2.4 以降", next: ["U.N. Avatar を開く", "保存したファイルを U.N. Avatar の窓へドラッグする"] },
 ];
+/** The kinds that are Unity packages: only they choose between two coats. */
+const forUnity = kind => kind < 2;
 const PHASES = [["shape", "形を作る", 8], ["paint", "毛並みを描く", 42], ["pack", "包む", 88]];
 /** Short names of the coats, by id (avatar-data.js `coatIds`). */
 export const COATS = { "winter": "冬毛", "summer": "夏毛", "northern-summer": "夏毛", "blue-winter": "冬毛", "early-autumn": "秋の換毛の途中", "early-spring": "春の換毛の途中", "start-autumn":"秋の換毛の始まり", "start-spring":"春の換毛の始まり", "late-autumn":"秋の換毛の終わり", "late-spring":"春の換毛の終わり" };
@@ -182,7 +188,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
   }
   async function write() {
     const kind = out.kind, name = identity.name.value.trim(), author = identity.author.value.trim();
-    const fleece = kind !== 2 && useFleece;
+    const fleece = forUnity(kind) && useFleece;
     const startGen = editGen;
     const snapshot = { name, author, hasContact: Boolean(identity.contact?.value?.trim()), fleece, originalTones };
     const job = out = { step: 3, kind, phase: "shape", startGen };
@@ -227,11 +233,11 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     };
     const designCard = () => h("div", { class: "card light" }, h("b", {}, name + "の設計図"),
       "リンクや設計図から、この子を迎えて続きを作れます。",
-      h("div", { class: "go" }, button("設計図だけ保存", "main", lightly(()=>saveDesign())), button("リンクをコピー", "", lightly(copyLink))),
+      h("div", { class: "go" }, button("設計図だけ保存", "", lightly(()=>saveDesign())), button("リンクをコピー", "", lightly(copyLink))),
       h("small", {}, "名前・作者・連絡先も含まれます。"), light, manual,
       h("button",{type:"button",class:"terms",onclick:showTerms},"このうさぎの利用条件　第"+termsVersion+"版"));
-    const saveGuide = () => h("section", { class: "save-guide" },
-      setMessage(h("h3"), "save.guide.title"),
+    const saveGuide = () => h("details", { class: "save-guide" },
+      setMessage(h("summary"), "save.guide.title"),
       h("dl", {},
         ...["design", "link", "photo", "backup"].flatMap(id => {
           const action = id === "photo" && openStudio && hasView()
@@ -251,13 +257,13 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         h("div", { class: "go" }, button("アトリエに戻る", "quiet", () => enter("make"))));
     } else if (out.step === 1) {
       sheet.replaceChildren(h("h2", {}, "保存・共有"),
-        designCard(), saveGuide(),
         h("h3", {}, "3Dモデルを書き出す"),
-        h("p",{class:"quiet"},"Unity（lilToon）では毛並みや陰影が変わります。VRMでは毛束を再現しません。"),
+        h("p",{class:"quiet"},"Unity（lilToon）では毛並みや陰影が変わります。VRMでは毛束を再現しません。U.N. Avatar では毛つきのまま動きます。"),
         step("now", 1, "どこで使いますか", h("div", { role: "radiogroup", "aria-label": "どこで使いますか" }, ...KINDS.map((k, i) =>
           h("label", { class: "use" }, h("input", { type: "radio", name: "tf-kind", checked: i === out.kind, onchange: () => { out.kind = i; showForm(); comparison.hidden=i!==0; } }), icon(k.icon), h("span", {}, h("b", {}, k.title, k.beta ? " " : "", betaBadge(k)), h("small", {}, k.detail)))))),
         comparison, step("later", 2, "ファイルに入るもの"), step("later", 3, "書き出す"),
-        h("div", { class: "go" }, button("次へ", "main", () => { out.step = 2; drawOut(); }), button("アトリエに戻る", "quiet", () => enter("make"))));
+        h("div", { class: "go" }, button("次へ", "main", () => { out.step = 2; drawOut(); }), button("アトリエに戻る", "quiet", () => enter("make"))),
+        designCard(), saveGuide());
     } else if (out.step === 2) {
       sheet.replaceChildren(h("h2", {}, "渡す",...(kind.beta ? [" ",betaBadge(kind)] : [])), lead,
         step("done", "ok", [kind.title, link("替える", () => { out = { step: 1, kind: out.kind }; drawOut(); })]),
@@ -266,8 +272,8 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         comparison, step("now", 2, "ファイルに入るもの", h("dl", {},
           h("dt", {}, "名前"), h("dd", {}, mirror(identity.name)), h("dt", {}, "作者"), h("dd", {}, mirror(identity.author)),
           h("dt", {}, "毛衣"), h("dd", {}, COATS[coat()]),
-          out.kind===2 ? null : h("dt",{},"Unity の被毛"),
-          out.kind===2 ? null : h("dd",{class:"tf-fur"},
+          !forUnity(out.kind) ? null : h("dt",{},"Unity の被毛"),
+          !forUnity(out.kind) ? null : h("dd",{class:"tf-fur"},
             ...["lilToon のみ","lilToon ＋ UAM Fleece"].map((title,i)=>h("label",{},
               h("input",{type:"radio",name:"tf-fur",checked:useFleece===!!i,onchange:()=>{useFleece=!!i;}}),title)),
             h("small",{},"長毛の四足版・人型（VRChat PC Good 枠内）に自動適用（Built-in 専用）。短毛は lilToon のみです。")),
@@ -283,7 +289,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     } else if (out.step === 3) {
       const at = PHASES.findIndex(([id]) => id === out.phase);
       sheet.replaceChildren(h("h2", {}, "渡す",...(kind.beta ? [" ",betaBadge(kind)] : [])), lead,
-        step("done", "ok", kind.title + (out.kind!==2 && useFleece ? " ＋ UAM Fleece" : "")), step("done", "ok", "名前・作者・毛衣・設計図・利用条件"),
+        step("done", "ok", kind.title + (forUnity(out.kind) && useFleece ? " ＋ UAM Fleece" : "")), step("done", "ok", "名前・作者・毛衣・設計図・利用条件"),
         step("now", 3, "書き出しています…", h("div", { class: "bar", role: "progressbar", "aria-label": "書き出しの進み具合", "aria-valuetext": PHASES[at][1] }, h("b", { style: "width:" + PHASES[at][2] + "%" })),
           h("div", { class: "phases", role: "status" }, ...PHASES.map(([, label], i) => h("span", { class: i < at ? "ok" : i === at ? "cur" : "" }, label)))),
         h("div", { class: "go" }, button("やめる", "quiet", () => { out = { step: 2, kind: out.kind }; exporter.stop(); drawOut(); }), h("small", {}, "このままお待ちください。")));
@@ -293,7 +299,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
       const exportedAuthor = out.snapshot?.author || "";
       const exportedContact = Boolean(out.snapshot?.hasContact);
       sheet.replaceChildren(h("h2", {}, "書き出しました"), h("p", { class: "lead", role: "status" }, file + "　" + Math.max(1, Math.round(size / 1e6)) + " MB　のダウンロードを開始しました。"),
-        h("div", { class: "card" }, h("b", {}, "次にすること（" + kind.place + "）"), out.kind!==2 && out.snapshot?.fleece ? h("p",{},"UAM Fleece は同梱済みです。lilToon を導入してから、このファイルをすべてインポートしてください。") : null, h("ol", {}, ...kind.next.map(text => h("li", {}, text)))),
+        h("div", { class: "card" }, h("b", {}, "次にすること（" + kind.place + "）"), forUnity(out.kind) && out.snapshot?.fleece ? h("p",{},"UAM Fleece は同梱済みです。lilToon を導入してから、このファイルをすべてインポートしてください。") : null, h("ol", {}, ...kind.next.map(text => h("li", {}, text)))),
         h("div", { class: "card" }, h("b", {}, "ファイルの中身"), exportedName + "の設計図と利用条件が入っています。受け取った人は、このファイルから" + exportedName + "をメーカーに迎えられます。", exportedAuthor ? h("small", { style: "display:block;margin-top:.35em" }, authorNote(exportedAuthor)) : null, exportedContact ? h("small", { style: "display:block;margin-top:.2em" }, "連絡先もこのファイルに含まれています。") : null),
         h("div", { class: "go" }, button("アトリエに戻る", "main", () => enter("make")), button("もう一度保存", "", save),
           button("別の形でも書き出す", "quiet", () => { URL.revokeObjectURL(out.saved.url); out = { step: 1, kind: out.kind }; drawOut(); })));
@@ -345,12 +351,12 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     drawIn();
   }
   function drawIn() {
-    const picker = h("input", { type: "file", accept: ".vrm,.glb,.unitypackage,.json", onchange: event => { if (event.target.files[0]) read(event.target.files[0]); } });
+    const picker = h("input", { type: "file", accept: ".vrm,.unavatar,.glb,.unitypackage,.json", onchange: event => { if (event.target.files[0]) read(event.target.files[0]); } });
     const drop = (title, small) => h("label", { class: "drop" + (small ? " small" : ""),
       ondragover: event => { event.preventDefault(); event.currentTarget.classList.add("over"); },
       ondragleave: event => event.currentTarget.classList.remove("over"),
       ondrop: event => { event.preventDefault(); event.currentTarget.classList.remove("over"); if (event.dataTransfer.files[0]) read(event.dataTransfer.files[0]); } },
-      small ? null : icon("in"), h("b", {}, title), h("small", {}, "または　", h("u", {}, "手元のファイルを選ぶ"), small ? null : h("br"), small ? null : ".vrm　.unitypackage　.usagi.json"), picker);
+      small ? null : icon("in"), h("b", {}, title), h("small", {}, "または　", h("u", {}, "手元のファイルを選ぶ"), small ? null : h("br"), small ? null : ".vrm　.unavatar　.unitypackage　.usagi.json"), picker);
     const safe = h("p", { class: "safe" }, icon("shield"), h("span", {}, "読むのは設計図だけです。ファイルの中のプログラムは動かしません。"));
     chips.replaceChildren();
     if (!met.avatar) {

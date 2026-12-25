@@ -39,7 +39,7 @@ onmessage = async ({ data }) => {
     }
     postMessage({ id, phase: "pack" });
     let bytes = job.pack(data.kind, data.name, data.author, data.code, data.terms, termsUrl, !!data.fleece, !!data.originalTones, data.thumbnail);
-    if (data.kind !== 2) bytes = await compressUnity(bytes);
+    if (data.kind < 2) bytes = await compressUnity(bytes);
     else bytes = await compressVrm(bytes);
     postMessage({ id, done: bytes }, [bytes.buffer]);
   } catch (error) {

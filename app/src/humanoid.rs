@@ -5,6 +5,10 @@
 //! reach sideways with the palms down, and the skin follows by its weights.
 //! Unity's Humanoid also wants bones that the crouching skeleton lacks: a root
 //! at the pelvis and the shoulders. They carry no skin.
+//!
+//! A rabbit up on its hind feet keeps its thighs folded inside its coat, so what shows below the
+//! trunk is short. A T-pose has to straighten them; the thigh and the shin are drawn together
+//! instead, and the outline stays that of the standing rabbit rather than of a person.
 use glam::{Mat4, Quat, Vec3};
 
 pub struct Stance {
@@ -20,6 +24,8 @@ pub struct Stance {
     /// bone hung straight down the plate would lean instead, its upper end standing off the
     /// pelvis, so the plate is turned about the middle of the bone until it hangs along it.
     pub skin: Vec<Mat4>,
+    /// How the skin of each of those bones was turned, without the drawing together of the legs.
+    pub turns: Vec<Quat>,
     pub index: Vec<u32>,
 }
 
@@ -30,14 +36,14 @@ impl Stance {
     /// hold the start of the spine and the shoulder joints where they were in the T-pose.
     ///
     /// A bone turns back by what placed its skin, which for the thigh is not what placed the bone
-    /// (see `skin`). Turned back as its bone was, the thigh's plate of muscle would lean out from
+    /// (see `skin` and `turns`). Turned back as its bone was, the thigh's plate of muscle would lean out from
     /// the trunk by the angle it was turned to hang along the bone, and the crouching rabbit
     /// would hold its thighs out like a frog. Turned back as its skin was, the plate lies along
     /// the trunk as it was generated; the knee then comes nearer the middle than it was.
     pub fn back(&self) -> Vec<Quat> {
         let mut back = vec![Quat::IDENTITY; self.bones.len()];
-        for (i, stood) in self.skin.iter().enumerate() {
-            back[self.index[i] as usize] = stood.inverse().to_scale_rotation_translation().1;
+        for (i, turn) in self.turns.iter().enumerate() {
+            back[self.index[i] as usize] = turn.inverse();
         }
         let own: Vec<usize> = self.index.iter().map(|&i| i as usize).collect();
         for j in 0..back.len() {
@@ -64,6 +70,13 @@ const FORELIMB: [usize; 6] = [9, 10, 11, 15, 16, 17];
 const CLEAR: f32 = 0.058;
 const MIN_HIP_Z: f32 = 0.152;
 
+/// What shows of the length of the upright thigh and shin.
+const THIGH: f32 = 0.62;
+const SHIN: f32 = 0.40;
+/// The girth and the overlap of the shin's skin. Drawn together at full girth, it would bulge below the knee.
+const SHIN_GIRTH: f32 = 0.85;
+const SHIN_LAP: f32 = 1.7;
+
 /// `bones`: parent, base and tip of the 37 bones of `Skeleton::new`, with `names` from `package::bone_names`.
 pub fn stand(bones: &[(usize, Vec3, Vec3)], names: &[String], wool: f32) -> Stance {
     let wool = wool.clamp(0., 1.);
@@ -82,8 +95,10 @@ pub fn stand(bones: &[(usize, Vec3, Vec3)], names: &[String], wool: f32) -> Stan
 /// `apart`: how far each hind limb is moved outwards at the hip.
 fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32, wool: f32) -> Stance {
     let mut matrices = vec![Mat4::IDENTITY; bones.len()];
+    let mut turns = vec![Quat::IDENTITY; bones.len()];
     for (i, &(parent, base, tip)) in bones.iter().enumerate() {
         let before = if parent == i { Mat4::IDENTITY } else { matrices[parent] };
+        let held = if parent == i { Quat::IDENTITY } else { turns[parent] };
         let side = base.z.signum();
         // Direction of the bone and of its side axis in the T-pose; None follows the parent.
         let target = match i {
@@ -104,7 +119,7 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32, wool
             Some(_) if tip.distance_squared(base) < 1e-12 => Quat::IDENTITY,
             Some((to, side_to)) => {
                 let side_axis = if FORELIMB.contains(&i) { Vec3::Z * side } else { Vec3::Z };
-                aim(before.transform_vector3(tip - base), before.transform_vector3(side_axis), to, side_to)
+                aim(held * (tip - base), held * side_axis, to, side_to)
             }
             None => Quat::IDENTITY,
         };
@@ -114,9 +129,10 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32, wool
         } else if matches!(i, 9 | 15) {
             let chest_top = matrices[1].transform_point3(bones[1].2);
             Vec3::new(
-                (chest_top.x + (at.x - chest_top.x) * 0.15) - at.x,
+                // Ahead of the widest wool, as a rabbit on its hind feet carries its forelimbs.
+                (chest_top.x + (at.x - chest_top.x) * 0.15) - at.x + 0.14 * wool,
                 (chest_top.y - 0.085).min(at.y) - at.y,
-                side * (0.025 + 0.055 * wool),
+                side * (0.025 + 0.115 * wool),
             )
         } else if i == 18 && tip.distance_squared(base) > 1e-12 {
             let (pelvis_base, pelvis_tip) = (matrices[0].transform_point3(bones[0].1), matrices[0].transform_point3(bones[0].2));
@@ -127,7 +143,10 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32, wool
         } else {
             Vec3::ZERO
         };
-        matrices[i] = Mat4::from_translation(at + aside) * Mat4::from_quat(turn) * Mat4::from_translation(-at) * before;
+        turns[i] = turn * held;
+        // Both hang along y. What follows them moves up with their ends and keeps its own size.
+        let drawn = Vec3::new(1., match i { 6 | 12 => THIGH, 7 | 13 => SHIN, _ => 1. }, 1.);
+        matrices[i] = Mat4::from_translation(at + aside) * Mat4::from_scale(drawn) * Mat4::from_quat(turns[i]) * Mat4::from_translation(-base);
     }
     let posed = |i: usize| (matrices[i].transform_point3(bones[i].1), matrices[i].transform_point3(bones[i].2));
     let (pelvis, waist) = posed(0);
@@ -166,10 +185,17 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32, wool
     for i in [6, 12] {
         let (_, base, tip) = bones[i];
         let (to_base, to_tip) = posed(i);
-        let plate = matrices[i].transform_vector3(Vec3::new(tip.x - base.x, tip.y - base.y, 0.));
-        skin[i] = Mat4::from_translation(to_base) * Mat4::from_quat(Quat::from_rotation_arc(plate.normalize(), (to_tip - to_base).normalize())) * Mat4::from_translation(-to_base) * matrices[i];
+        let plate = turns[i] * Vec3::new(tip.x - base.x, tip.y - base.y, 0.);
+        let hang = Quat::from_rotation_arc(plate.normalize(), (to_tip - to_base).normalize());
+        turns[i] = hang * turns[i];
+        skin[i] = Mat4::from_translation(to_base) * Mat4::from_scale(Vec3::new(1., THIGH, 1.)) * Mat4::from_quat(turns[i]) * Mat4::from_translation(-base);
     }
-    Stance { bones: out, human, index: (1..=bones.len() as u32).collect(), matrices, skin }
+    for i in [7, 13] {
+        let (knee, hock) = posed(i);
+        let middle = knee.lerp(hock, 0.5);
+        skin[i] = Mat4::from_translation(middle) * Mat4::from_scale(Vec3::new(SHIN_GIRTH, SHIN_LAP, SHIN_GIRTH)) * Mat4::from_translation(-middle) * skin[i];
+    }
+    Stance { bones: out, human, index: (1..=bones.len() as u32).collect(), matrices, skin, turns }
 }
 
 #[cfg(test)]
@@ -228,12 +254,13 @@ mod tests {
                 assert!((at[j] - at[1]).distance(base - (bones[0].1).lerp(bones[0].2, 0.3)) < 1e-3, "{} is elsewhere", now.0);
             }
         }
-        // Bones keep their lengths.
+        // Bones keep their lengths, but for the thigh and the shin, which are drawn together.
         for (i, &(_, base, tip)) in bones.iter().enumerate().skip(1) {
             let now = &stance.bones[i + 1];
-            assert!(((now.3 - now.2).length() - (tip - base).length()).abs() < 1e-4, "{}", now.0);
+            let drawn = match i { 6 | 12 => THIGH, 7 | 13 => SHIN, _ => 1. };
+            assert!(((now.3 - now.2).length() - drawn * (tip - base).length()).abs() < 1e-4, "{}", now.0);
         }
-        // Long-wool breeds widen shoulder anchors and extend the tail base further behind the rump.
+        // Long-wool breeds carry the shoulders further out and forward, and the tail further behind the rump.
         let angora = crate::head_export::preset("angora");
         let arig = crate::skeleton::Skeleton::new(&angora);
         let abones: Vec<_> = arig.bones.iter().map(|b| (b.parent, b.base, b.tip)).collect();
@@ -242,6 +269,7 @@ mod tests {
         let woolly = stand(&abones, &names, 1.0);
         let find_b = |s: &Stance, n: &str| s.bones.iter().find(|b| b.0 == n).unwrap().2;
         assert!(find_b(&woolly, "UpperArm.L").z.abs() >= find_b(&bare, "UpperArm.L").z.abs() + 0.05);
+        assert!(find_b(&woolly, "UpperArm.L").x >= find_b(&bare, "UpperArm.L").x + 0.12);
         assert!(find_b(&woolly, "Tail").x <= find_b(&bare, "Tail").x - 0.07);
     }
 }

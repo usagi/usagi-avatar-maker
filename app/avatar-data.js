@@ -106,7 +106,7 @@ export function readRecipe(recipe) {
     throw new Error("無効な形・色・毛衣");
   const generation = recipe.generation ?? null;
   if (generation !== null) {
-    if (!isObject(generation) || ![1, 2, 3].includes(generation.version)) throw new Error("未対応の抽選方式");
+    if (!isObject(generation) || ![1, 2, 3, 4].includes(generation.version)) throw new Error("未対応の抽選方式");
     rollAvatar(generation.seed, generation.earRevision, generation.version);
   }
   const pattern = recipe.pattern;

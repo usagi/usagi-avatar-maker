@@ -677,11 +677,15 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   };
   // Backdrop and long-edge size belong to the studio, never to the recipe.
   const photo = look.photo;
-  const color = h("input", { type: "color", value: "#555669", "aria-label": "背景色", oninput: backdrop });
+  const color = h("input", { type: "color", value: "#555669", "aria-label": "背景色", oninput: () => { painted = true; backdrop(); } });
+  let painted = false;
+  const room = h("button", { type: "button", class: "btn small", hidden: true, onclick: () => { painted = false; backdrop(); } }, "舞台に戻す");
   const clear = h("input", { type: "checkbox", onchange: backdrop });
   function backdrop() {
     color.disabled = clear.checked;
-    photo.background(color.value, clear.checked);
+    room.hidden = !painted || clear.checked;
+    // The lit room stays until a colour is picked.
+    photo.background(painted ? color.value : undefined, clear.checked);
   }
   const size = h("select", { "aria-label": "撮影解像度" },
     h("option", { value: 0 }, "プレビュー原寸"),
@@ -795,7 +799,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     caption,
     h("div", { class: "choice" }, ...choices),
     scrub, h("div", {class:"playback"}, toggle, back, forward, clock),
-    h("div", { class: "backdrop" }, h("label", {}, "背景色", color), h("label", {}, clear, "背景を透過")),
+    h("div", { class: "backdrop" }, h("label", {}, "背景色", color), room, h("label", {}, clear, "背景を透過")),
     h("label", { class: "resolution" }, "撮影解像度", size),
     shutter, album.pose, album.result, feedback, receipt));
   // Save explicitly, never evict another candidate. A thumbnail records
@@ -1096,16 +1100,19 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     canReadLooks = false;
     compare.textContent = "候補を読めません";
   }
-  let restoreCamera, savedView;
+  // A first visit opens on the guide while the rabbit is still being made: `shown` turns true with
+  // its first frame, and until then the pages turn without a view to follow them.
+  let restoreCamera, savedView, shown = false;
   const guide = mountGuide({h, pictures, view, compose:guideDesign,
     begin() {
       flush();
-      restoreCamera = look.borrowCamera();
+      restoreCamera = shown ? look.borrowCamera() : null;
       savedView = viewButtons.findIndex(b => b.getAttribute("aria-pressed") === "true");
       const r = recipe.currentRecipe();
       return {original:r, id: sharesOf(r).sort((a,b) => b.share-a.share)[0].id, coat: SUMMERY.includes(r.coat) ? "summer" : "winter"};
     },
     show(s, design, seasonOnly, label) {
+      if (!shown) return;
       if (seasonOnly) look.specimenCoat(design);
       else look.preview(design);
       tagName.classList.remove("unnamed");
@@ -1114,7 +1121,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       showViewing(design);
     },
     finish(s, part, design) {
-      restoreCamera();
+      restoreCamera?.();
       viewButtons.forEach((b,i) => b.setAttribute("aria-pressed", String(i === savedView)));
       if (design) {
         edit(r=>takeLook(r,design,"all"));
@@ -1124,7 +1131,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
         const {bases} = recipe.currentRecipe();
         if (bases.length !== 1 || bases[0].id !== s.id) edit(r => chooseBody(r, s.id));
       }
-      look.preview(recipe.currentRecipe(), true);
+      if (shown) look.preview(recipe.currentRecipe(), true);
       sync();
       if (design) {
         open(part==="coat"?"coat":"shape",false);
@@ -1154,10 +1161,16 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     tagMix.textContent = sharesOf(recipe.currentRecipe()).map(m => m.name).join(" × ");
   }
   /** Bring every control in line with the rabbit. */
+  // More than a sample as it comes: blended, reshaped, coloured, marked, or with parts borrowed.
+  const own = r => sharesOf(r).length > 1 || r.pattern.enabled || Boolean(r.earBases || r.furBases || r.zoneBases) ||
+    Object.values(r.palette).some(Boolean) || Boolean(r.dewlapPercent) || r.earShape !== "tapered" ||
+    ["earWidthPercent", "eyeSizePercent", "muzzleLengthPercent", "cheekWidthPercent"].some(key => (r[key] ?? 100) !== 100);
   function sync() {
     if (!shelf.hidden && !pair) syncDraftButtons();
     const r = recipe.currentRecipe(), mix = sharesOf(r), total = mix.reduce((sum, m) => sum + m.share, 0);
     undo.disabled = !recipe.canUndo();
+    // Gold marks the next step. Until this rabbit is the person's own, that is making it.
+    sheet.toggleAttribute("data-own", own(r) || Boolean(identity.name.value.trim()));
     redo.disabled = !recipe.canRedo();
     showTag();
     for (const card of cards) {
@@ -1276,12 +1289,18 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   recipe.subscribe(() => { said.textContent = ""; sync(); keep(); });
   said.replaceChildren(fresh ? preparing : unreadable ? "" : returned ? "前回の続きです。" : "");
   sync();
+  if (fresh) guide.enter(true);
   return { saveIdentity:schedule, firstFrame() {
+    shown = true;
     guide.launch.disabled = album.library.disabled = album.welcome.disabled = portrait.disabled = call.disabled = false;
     album.syncViewAvailability();
     if (said.contains(preparing) && !panels[0].hidden)
       said.replaceChildren("ユキウサギがこちらに気づくかな？",invite);
     else preparing.remove();
+    if (!guide.panel.hidden) {
+      restoreCamera = look.borrowCamera();
+      guide.refresh();
+    }
   }, viewFailed() {
     album.library.disabled = false;
     album.syncViewAvailability();

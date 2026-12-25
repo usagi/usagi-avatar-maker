@@ -41,12 +41,12 @@ export function exporter(makeWorker = () => new Worker(new URL("./export-worker.
     },
     /** The shaped surface: `{vertices, triangles}`, nine numbers a vertex (position, normal, colour). */
     preview: (state, standing) => ask({ task: "preview", state: [...state], standing }),
-    /** The file's bytes. kind: 0 rabbit rig .unitypackage, 1 Humanoid rig .unitypackage, 2 .vrm.
+    /** The file's bytes. kind: 0 rabbit rig .unitypackage, 1 Humanoid rig .unitypackage, 2 .vrm, 3 .unavatar.
         `onPhase` hears "shape", "paint" and "pack" as each step begins. */
     write(state, kind, { name, author, code, terms, fleece, originalTones, thumbnail }, onPhase) {
       // A file does not wait behind the preview of the other stance: that work is dropped.
       if ([...waiting.values()].some(request => request.standing !== (kind !== 0))) fail(new Stopped());
-      return ask({ task: "write", state: [...state], standing: kind !== 0, kind, name, author, code, terms, ...(originalTones && kind === 2 ? { originalTones:true } : {}), ...(fleece && kind !== 2 ? { fleece:true } : {}), ...(thumbnail && kind === 2 ? { thumbnail } : {}) }, onPhase);
+      return ask({ task: "write", state: [...state], standing: kind !== 0, kind, name, author, code, terms, ...(originalTones && kind === 2 ? { originalTones:true } : {}), ...(fleece && kind < 2 ? { fleece:true } : {}), ...(thumbnail && kind === 2 ? { thumbnail } : {}) }, onPhase);
     },
     /** Stop whatever is running; pending requests reject with `Stopped`. The next request starts afresh. */
     stop: () => fail(new Stopped()),

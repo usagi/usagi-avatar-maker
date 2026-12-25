@@ -1,6 +1,7 @@
 // Each release freezes its catalogue and draws. Independent streams let
 // a local variation keep the other traits, including the markings, intact.
-export const ROLL_VERSION = 3;
+// Version 4 draws coat colours only from those rabbits, hares and pikas wear.
+export const ROLL_VERSION = 4;
 const originalCatalog = ["lepus-arcticus", "lepus-timidus", "netherland-dwarf", "french-angora", "pentalagus-furnessi"];
 
 const six = [...originalCatalog, "lepus-americanus"];
@@ -18,38 +19,52 @@ function stream(seed, field, revision = 0) {
   };
 }
 
+// White through fawn and chestnut to black, and white through the greys to black. A draw lands
+// between two neighbours, so colours keep varying without leaving the family.
+const COATS = [
+  [0xf3f0e8, 0xe6d9c2, 0xd9b48a, 0xb98a5e, 0x7d5638, 0x4a362b, 0x2b2725],
+  [0xf3f0e8, 0xc4c3be, 0x9c9b96, 0x6b6a69, 0x2b2725]
+];
+function naturalCoat(draw) {
+  const line = COATS[draw() < 0.72 ? 0 : 1];
+  const at = draw() * (line.length - 1), i = Math.min(Math.floor(at), line.length - 2);
+  const mix = shift => Math.round((line[i] >> shift & 255) + ((line[i + 1] >> shift & 255) - (line[i] >> shift & 255)) * (at - i));
+  return "#" + (mix(16) << 16 | mix(8) << 8 | mix(0)).toString(16).padStart(6, "0");
+}
+
 export function rollAvatar(seed, earRevision = 0, version = ROLL_VERSION) {
-  if (![1,2,3].includes(version)) throw new RangeError("未対応の抽選方式");
+  if (![1,2,3,4].includes(version)) throw new RangeError("未対応の抽選方式");
   const catalog = version === 1 ? originalCatalog : version === 2 ? six : nine;
   for (const n of [seed, earRevision]) {
     if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) throw new RangeError("シードの範囲外");
   }
   // Small families keep a recognisable silhouette. All nine remain possible.
   const drawCount = stream(seed, "count")();
-  const count = 1 + Math.floor((version === 3 ? drawCount ** 2 : drawCount) * catalog.length);
+  const count = 1 + Math.floor((version >= 3 ? drawCount ** 2 : drawCount) * catalog.length);
   const pool = [...catalog];
   const choose = stream(seed, "selection");
   const entries = [];
   while (entries.length < count) {
     const [id] = pool.splice(Math.floor(choose() * pool.length), 1);
-    entries.push({id, version: 1, weight: 1 + Math.floor(stream(seed, "weight/" + id)() * (version === 3 ? 5 : 9))});
+    entries.push({id, version: 1, weight: 1 + Math.floor(stream(seed, "weight/" + id)() * (version >= 3 ? 5 : 9))});
   }
   // Asymmetric triangular distribution, mode at the base width (100%).
   const u = stream(seed, "earWidth", earRevision)();
   const width = u < 35/80 ? 65 + Math.sqrt(u*80*35) : 145 - Math.sqrt((1-u)*80*45);
   function color(season) {
     const draw = stream(seed, "color/" + season);
-    return draw() < 0.5 ? null : "#" + Math.floor(draw()*0x1000000).toString(16).padStart(6,"0");
+    if (draw() < 0.5) return null;
+    return version >= 4 ? naturalCoat(draw) : "#" + Math.floor(draw()*0x1000000).toString(16).padStart(6,"0");
   }
   return {
     generation: {version, seed, earRevision},
-    ...(version === 3 ? {face: rollFace(seed), dewlap: rollDewlap(seed)} : {}),
+    ...(version >= 3 ? {face: rollFace(seed), dewlap: rollDewlap(seed)} : {}),
     bases: entries,
     earWidthPercent: Math.round(width),
     earShape: stream(seed,"earShape")() < 0.5 ? "tapered" : "rounded",
     palette: {summer: color("summer"), winter: color("winter")},
     patternSeed: Math.floor(stream(seed,"pattern")()*4294967296),
-    coatIndex: Math.floor(stream(seed,"coat")()*(version === 3 ? 2 : 6))
+    coatIndex: Math.floor(stream(seed,"coat")()*(version >= 3 ? 2 : 6))
   };
 }
 

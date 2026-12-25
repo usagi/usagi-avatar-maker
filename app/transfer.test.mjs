@@ -15,7 +15,7 @@ test("a rabbit's name becomes a file name every system takes", () => {
 
 test("every coat has a short name and every kind of export a file ending", () => {
   for (const id of coatIds) assert.ok(COATS[id], id);
-  assert.deepEqual(KINDS.map(kind => kind.suffix), ["-rabbit.unitypackage", "-humanoid.unitypackage", ".vrm"]);
+  assert.deepEqual(KINDS.map(kind => kind.suffix), ["-rabbit.unitypackage", "-humanoid.unitypackage", ".vrm", ".unavatar"]);
 });
 
 test("the preview's camera puts what it looks at in the middle, nearer things in front", () => {
@@ -124,12 +124,12 @@ test("each Unity guide starts with the prefab that matches the chosen rig", () =
   assert.match(KINDS[1].next[2], /HumanoidRig \/ VRChat\.prefab/);
   assert.match(KINDS[1].next[2], /HumanoidRig \/ Rabbit\.prefab/);
   assert.match(KINDS[1].next[3], /Sit.*Foot IK.*RabbitRig/);
-  assert.deepEqual(KINDS.map(k=>k.beta), [false,false,false]);
+  assert.deepEqual(KINDS.map(k=>k.beta), [false,false,false,false]);
 });
 
 test("only VRM writes may bypass highlight protection",async()=>{
   const log=Object.assign([],{workers:[]}),client=exporter(fakeWorker(log));
-  for(const kind of [2,1,0]){
+  for(const kind of [3,2,1,0]){
     const file=client.write([1],kind,{originalTones:true});
     const message=log.at(-1);
     assert.equal(!!message.originalTones,kind===2);

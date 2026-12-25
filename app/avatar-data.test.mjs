@@ -51,7 +51,7 @@ test("invalid data is refused", async () => {
     {...example, recipe: {...recipe, bases: []}}, {...example, recipe: {...recipe, bases: [{id: "cat", version: 1, weight: 1}]}},
     {...example, recipe: {...recipe, bases: [recipe.bases[0], recipe.bases[0]]}},
     {...example, recipe: {...recipe, pattern: {version: 1, enabled: true, seed: null}}},
-    {...example, recipe: {...recipe, generation: {version: 4, seed: 1, earRevision: 0}}}
+    {...example, recipe: {...recipe, generation: {version: 5, seed: 1, earRevision: 0}}}
   ]) assert.throws(() => readAvatar(bad), undefined, JSON.stringify(bad)?.slice(0, 80));
   const code = await encodeAvatar(example);
   for (const bad of ["", "U1.", "U2." + code.slice(3), code.slice(0, -6), code + "!", "U1." + "A".repeat(CODE_LIMIT), 5, null])

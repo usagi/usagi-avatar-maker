@@ -44,7 +44,7 @@ button:disabled{opacity:.5}#roll{background:#edb2ce;color:#261925;font-size:20px
 <symbol id="paw" viewBox="0 0 24 24"><circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="6.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 12c-3 0-5.5 3-5.5 5.2 0 1.6 1.4 2.3 2.8 2.3 1 0 1.7-.5 2.7-.5s1.7.5 2.7.5c1.4 0 2.8-.7 2.8-2.300C17.5 15 15 12 12 12Z"/></symbol>
 <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.3"/><path d="M4 9.500h16M12 8v7m0 0-3.5 6M12 15l3.5 6"/></symbol>
 <symbol id="cube" viewBox="0 0 24 24"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9L12 3Zm0 9 8-4.500M12 12 4 7.500M12 12v9"/></symbol>
-<symbol id="out" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v5h14v-5"/></symbol>
+<symbol id="stage-star" viewBox="0 0 24 24"><path d="M12 3c.6 4.600 3.400 7.400 8 8-4.600.6-7.400 3.400-8 8-.6-4.600-3.400-7.400-8-8 4.600-.6 7.400-3.400 8-8ZM5 21h14"/></symbol><symbol id="out" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 14v5h14v-5"/></symbol>
 <symbol id="in" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 14v5h14v-5"/></symbol>
 <symbol id="find-ear" viewBox="0 0 36 36"><path d="M5 32Q10 26 16 26C3 10 7 -2 13 6Q18 12 19 22C21 6 32 -4 29 10Q27 19 22 26Q28 27 31 32M12 11L16 21M26 10L22 22"/></symbol>
 <symbol id="find-face" viewBox="0 0 36 36"><path d="M6 31Q2 27 6 19Q9 13 15 12L10 4Q16 4 20 11Q30 12 32 22Q34 28 26 30Q22 31 19 29Q14 33 6 31ZM19 29V26L17 25H21L19 26M24 25L35 23M13 26L2 25"/><circle cx="12" cy="20" r="1.6" fill="currentColor"/><circle cx="26" cy="19" r="1.4" fill="currentColor"/></symbol>
@@ -72,7 +72,7 @@ button:disabled{opacity:.5}#roll{background:#edb2ce;color:#261925;font-size:20px
 <strong id="hello">アトリエを開いています</strong>
 </div><span id="previewCoat">冬毛</span></section><section><h2>ホッキョクウサギ <i>Lepus arcticus</i></h2><canvas aria-label="ホッキョクウサギ"></canvas></section><section><h2>ネザーランドドワーフ <i>Oryctolagus cuniculus</i></h2><canvas aria-label="ネザーランドドワーフ"></canvas></section></article><p id="status">ユキウサギを生成中…</p>
 </div><section id="recipe"><h2>個体レシピ</h2><fieldset><legend>実在の見本から始める</legend><div id="presetCards"></div></fieldset><fieldset><legend>この一羽</legend><label>名前 <input id="avatarName" maxlength="50"></label><label>作者 <input id="avatarAuthor" maxlength="50"></label><label title="入力すると、リンクやファイルを受け取った人に見える">連絡先（任意） <input id="avatarContact" maxlength="200"></label><button id="copyLink">リンクをコピー</button></fieldset><button id="trioExample">3：1：2 の作例を開く</button><details id="sources"><summary>選択中のベースの資料</summary><ul></ul></details><fieldset id="mix"><legend>ベースの比率</legend></fieldset><label>耳介 <select id="earShape"><option value="tapered">先細</option><option value="rounded">丸形</option></select></label> <label>耳幅 <input id="earWidth" type="range" min="65" max="145" value="100"><span id="widthValue">100%</span></label> <label>眼の大きさ <input id="eyeSize" type="range" min="70" max="130" value="100"><span id="eyeValue">100%</span></label><label>吻の長さ <input id="muzzleLength" type="range" min="85" max="115" value="100"><span id="muzzleLengthValue">100%</span></label><label>頬の張り <input id="cheekWidth" type="range" min="85" max="115" value="100"><span id="cheekWidthValue">100%</span></label> <label>マフマフ <input id="dewlap" type="range" min="0" max="100" value="0"><span>0%</span></label> <button id="rollWidth">耳幅を振り直す</button> <label><input id="summerEnabled" type="checkbox">夏毛色を指定</label><input type="color" aria-label="夏毛色" id="summerColor" value="#ff98be"> <label>夏毛の色コード <input aria-describedby="summerName" id="summerHex" value="#ff98be" size="8" spellcheck="false" autocomplete="off"></label> <span id="summerName">ベースの毛色</span> <label><input id="winterEnabled" type="checkbox">冬毛色を指定</label><input type="color" aria-label="冬毛色" id="winterColor" value="#171717"> <label>冬毛の色コード <input aria-describedby="winterName" id="winterHex" value="#171717" size="8" spellcheck="false" autocomplete="off"></label> <span id="winterName">ベースの毛色</span> <label><input id="patternEnabled" type="checkbox">斑模様</label> <button id="rollPattern">模様を振り直す</button> <button id="roll" aria-label="一羽をランダム生成">🎲</button> <button id="undoRoll" disabled>一つ前の子に戻す</button> <details id="seedTools"><summary>シードから抽選を再現</summary>
-<label>抽選方式 <select id="rollVersion"><option value="3">版3 · 9ベース</option><option value="2">版2 · 6ベース</option><option value="1">版1 · 5ベース</option></select></label>
+<label>抽選方式 <select id="rollVersion"><option value="4">版4 · 自然な毛色</option><option value="3">版3 · 9ベース</option><option value="2">版2 · 6ベース</option><option value="1">版1 · 5ベース</option></select></label>
 <label>シード <input id="rollSeed" type="text" inputmode="numeric" maxlength="10" size="10" placeholder="0〜4294967295"></label>
 <button id="replaySeed">このシードで生成</button></details> <button id="saveRecipe">保存</button> <label>開く <input type="file" accept=".json,application/json"></label> <output aria-live="polite"></output></section><section id="atelier" aria-label="アトリエ"></section><section id="transfer" hidden aria-label="渡す・迎える"></section></div></main>
 <footer class="band"><button id="termsOpen"><svg class="i" aria-hidden="true"><use href="#doc"/></svg>うさぎアバター利用条件</button><button id="thanksOpen">謝辞と参考文献</button><span>個人の方は、改変・共有・収益化まで無料で使えます。</span><a href="https://usagi.network/" target="_blank" rel="noopener">USAGI.NETWORK ↗</a></footer>
@@ -223,6 +223,9 @@ try{
  renderScale.onchange=draw;
  let settling=false;
  let coatCamera=null;
+ // The room behind the rabbit follows the page between night and day.
+ const daylight=()=>document.documentElement.dataset.unTheme==="midnight-sun";
+ new MutationObserver(()=>{for(const v of views)v?.set_daylight(daylight());draw()}).observe(document.documentElement,{attributeFilter:["data-un-theme"]});
  const extents=canvases.map(()=>stageExtent());
  function draw(elapsed=0){renderFrame(elapsed,0)}
  function renderFrame(elapsed,photoEdge){
@@ -574,7 +577,7 @@ try{
  recipe.receiveLinks(dev?undefined:transfer.meetLink);
  // The rabbit breathes: its nose keeps moving unless the prototype controls are in charge.
  if(!dev)sniff.checked=true;
- // For tools. kind: 0 rabbit rig .unitypackage, 1 Humanoid rig .unitypackage, 2 .vrm. Resolves to the file's bytes.
+ // For tools. kind: 0 rabbit rig .unitypackage, 1 Humanoid rig .unitypackage, 2 .vrm, 3 .unavatar. Resolves to the file's bytes.
  window.exportAvatar=async kind=>{
    const avatar=recipe.currentAvatar();
    return exporter.write(await views[0].export_state(),kind,{name:avatar.name,author:avatar.author,code:await recipe.currentCode(),terms:usageTerms});
@@ -694,6 +697,7 @@ try{
    const v=views[i]=renderer??open(device,i,opening,row);
    performance.mark("view-ready");
    v.set_normal_view(normalView.checked);
+   v.set_daylight(daylight());
    updateCoat(v,i);
    if(!dev){
      preview(recipe.currentRecipe(),true,true);

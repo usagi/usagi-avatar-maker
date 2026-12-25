@@ -39,8 +39,8 @@ body[data-mode=make] :is(.tf-tag,.tf-chips,.tf-inset,.tf-surface,.tf-wait){displ
 .tf-inset{position:absolute;right:16px;top:16px;width:190px;margin:0;border-radius:12px;overflow:hidden;background:var(--un-surface,#2c3a35);border:1px solid var(--un-boundary,#5d7263)}
 .tf-inset canvas{display:block;width:100%!important;height:118px!important;border-radius:0!important;cursor:default}
 .tf-inset figcaption{padding:5px 10px;font-size:12px;color:var(--muted)}
-canvas.tf-surface{position:absolute;inset:0;height:100%!important;background:#364340}
-.tf-wait{position:absolute;inset:0;margin:0;display:grid;place-items:center;border-radius:16px;background:#364340e6;color:var(--muted)}
+canvas.tf-surface{position:absolute;inset:0;height:100%!important;background:var(--room,#364340)}
+.tf-wait{position:absolute;inset:0;margin:0;display:grid;place-items:center;border-radius:16px;background:var(--room,#364340e6);color:var(--ink)}
 [hidden]{display:none!important}
 
 #transfer{align-self:start;display:flex;flex-direction:column;min-height:clamp(340px,calc(100vh - 190px),700px);padding:20px 22px;border:1px solid var(--un-boundary,#3d5648);border-radius:16px;background:var(--surface);font-size:15px;line-height:1.6}
@@ -118,7 +118,8 @@ canvas.tf-coat{pointer-events:none;width:100%;background:#555669}
  border:1px solid currentColor;border-radius:9px;padding:1px 7px;color:var(--accent)}
 
 #transfer .save-guide{margin:2px 0 12px;padding:10px 12px;border-top:1px solid var(--un-boundary,#36503f);border-bottom:1px solid var(--un-boundary,#36503f);font-size:12.5px}
-#transfer .save-guide h3{margin:0 0 6px;font:600 13px/1.4 "Yu Gothic UI",system-ui,sans-serif;color:var(--muted)}
+#transfer .save-guide summary{cursor:pointer;font:600 13px/1.4 "Yu Gothic UI",system-ui,sans-serif;color:var(--muted)}
+#transfer .save-guide[open] summary{margin-bottom:6px}
 #transfer .save-guide dl{grid-template-columns:minmax(7.5em,9.8em) minmax(0,1fr);gap:5px 10px;font-size:12.5px;line-height:1.45}
 #transfer .save-guide dt{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
 #transfer .save-guide dd{color:var(--muted);overflow-wrap:anywhere}

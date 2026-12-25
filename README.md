@@ -2,8 +2,8 @@
 
 # うさぎアバターメーカー / Usagi Avatar Maker
 
-**実在のうさぎ9種から、ブラウザーだけで「うちの子」3Dアバターを作って VRM 1.0・Unity へ書き出せる Web アプリ**<br>
-*Serverless Rust/WASM + WebGPU browser app to craft custom 3D rabbit avatars from 9 real species presets and export to VRM 1.0 & Unity.*
+**実在のうさぎ9種から、ブラウザーだけで「うちの子」3Dアバターを作って VRM 1.0・Unity・U.N. Avatar へ書き出せる Web アプリ**<br>
+*Serverless Rust/WASM + WebGPU browser app to craft custom 3D rabbit avatars from 9 real species presets and export to VRM 1.0, Unity & U.N. Avatar.*
 
 [![Try Web App](https://img.shields.io/badge/Web_App-Open_Now-c9a86a?style=flat-square&labelColor=232146)](https://usagi-avatar-maker.usagi.network/)
 [![Release](https://img.shields.io/github/v/release/usagi/usagi-avatar-maker?style=flat-square&color=5c568c&labelColor=232146)](https://github.com/usagi/usagi-avatar-maker/releases/latest)
@@ -47,7 +47,7 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 - **一羽を作って、また会う**: 9種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影できます。
 - **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（アルバム用写真 380×236 WebP・各撮影時の設計図/作者/連絡先・履歴をまとめて移行／撮影スタジオの高解像度 PNG は別保管／1 ZIP あたり上限 500 枚）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
 
-### Unity / VRM 1.0 で使う
+### Unity / VRM 1.0 / U.N. Avatar で使う
 
 #### Unity（四足版・人型版・VRChat）
 先に Unity プロジェクトへ **lilToon**（VRChat 用に自動セットアップする場合は **VRChat Avatars SDK 3.x** も）を導入してください。メーカーの「この子を渡す」で四足版または人型版を選び、「次へ」で被毛を選択します。
@@ -56,6 +56,9 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 - **lilToon ＋ UAM Fleece**（長毛の四足版・人型版に毛束を追加／人型版は VRChat PC `Good` 枠内・Built-in Render Pipeline 専用。短毛は `lilToon` のみ）
 
 保存した `.unitypackage` の中身をすべてインポートすると `RabbitRig/Rabbit.prefab`（人型選択時は `HumanoidRig/Rabbit.prefab`、VRChat SDK 3.x 検出時は **`HumanoidRig/VRChat.prefab`** も）が自動生成されます。
+
+#### U.N. Avatar（配信・通話）
+「U.N. Avatar で使う」で保存した `.unavatar` を、U.N. Avatar 2.4 以降の窓へドラッグします。Unity も lilToon も要りません。毛並み・耳と尾の揺れ・まばたきと口の動きが入っています。
 
 <details>
 <summary>検証環境とセットアップ詳細（Unity / VRM 1.0）</summary>
@@ -134,12 +137,14 @@ The studio opens in Japanese for Japanese browsers and English otherwise. Use th
 - **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits.
 - **Local-first storage**: Albums and saved looks live locally in your browser. Use **album ZIP backup & restore** to move your album portraits (380×236 WebP), saved design/creator/contact per photo, and history across browsers/devices (high-res Photo Studio PNGs are saved separately; 500 photos per ZIP limit), or export a single-rabbit design file via Share. Shared links include the design, name, and any creator/contact info you enter.
 
-### Unity & VRM 1.0 Export
+### Unity, VRM 1.0 & U.N. Avatar Export
 
 Install **lilToon** in your Unity project first (plus **VRChat Avatars SDK 3.x** if you want automatic VRChat setup). Under **Share**, pick quadruped or humanoid, then choose fur rendering:
 
 - **lilToon only** (default)
 - **lilToon + UAM Fleece** (adds fur tufts to long-haired quadrupeds and Humanoid avatars within VRChat's PC `Good` limit, Built-in Render Pipeline only — no separate Fleece installation needed)
+
+For streams and calls, choose **Use in U.N. Avatar** and drag the saved `.unavatar` into U.N. Avatar 2.4 or later. It carries the fur, swaying ears and tail, blinking, and mouth movement; neither Unity nor lilToon is needed.
 
 <details>
 <summary>Tested Unity environment & VRM 1.0 notes</summary>
