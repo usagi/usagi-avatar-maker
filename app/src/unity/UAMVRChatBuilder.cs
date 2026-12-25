@@ -29,6 +29,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using VRC.Core;
 using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
@@ -547,6 +548,8 @@ namespace UsagiNetwork.Lagomorphs
                 }
 
                 var desc = copy.AddComponent<VRCAvatarDescriptor>();
+                if (copy.GetComponent<PipelineManager>() == null)
+                    copy.AddComponent<PipelineManager>();
                 desc.ViewPosition = ComputeViewPosition(copy, animator, skin);
 
                 if (skin.sharedMesh != null && skin.sharedMesh.GetBlendShapeIndex("lip") >= 0)
