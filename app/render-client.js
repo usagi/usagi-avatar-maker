@@ -206,6 +206,7 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,
      next=null;
      return call(op,[frame]);
    },
+   film(done){return call("filmEnd",[done])},
    export_state(){submit();return call("export_state")},
    changingBody(){return !!(queued||rebuilding||cover)},
    first_frame_done(){if(issue)throw issue;return ready},

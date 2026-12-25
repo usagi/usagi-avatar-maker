@@ -35,9 +35,10 @@ export function exporter(makeWorker = () => new Worker(new URL("./export-worker.
     });
   }
   return {
-    coat(state, onPhase) {
-      if ([...waiting.values()].some(request => request.standing)) fail(new Stopped());
-      return ask({ task: "coat", state: [...state], standing: false }, onPhase);
+    /** The baked maps and the mesh under the fur, of either stance. */
+    coat(state, onPhase, standing = false) {
+      if ([...waiting.values()].some(request => request.standing !== standing)) fail(new Stopped());
+      return ask({ task: "coat", state: [...state], standing }, onPhase);
     },
     /** The shaped surface: `{vertices, triangles}`, nine numbers a vertex (position, normal, colour). */
     preview: (state, standing) => ask({ task: "preview", state: [...state], standing }),

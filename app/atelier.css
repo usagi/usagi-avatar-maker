@@ -104,7 +104,7 @@ canvas[data-rebuilding]~.at-tag .rebuilding{display:block;font-size:12px}
 #atelier .card{padding:0 0 6px;border:1px solid var(--un-boundary,#4a6453);border-radius:10px;background:var(--un-surface,#28433880);overflow:hidden;text-align:center}
 #atelier .card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--raised)}
 #atelier .card .pick{position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit}
-#atelier .card img{display:block;width:100%;height:clamp(52px,6.8vh,66px);object-fit:contain;background:#555669}
+#atelier .card img{display:block;width:100%;height:clamp(52px,6.8vh,66px);object-fit:contain;background:var(--backing,#555669)}
 #atelier .card b{display:block;margin-top:5px;font-size:12.5px;line-height:1.3;white-space:nowrap}
 #atelier .card>small{display:block;height:18px;color:var(--muted);font-size:11.5px}
 #atelier .card .tick{position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on);display:none;place-items:center}
@@ -252,7 +252,7 @@ canvas.transparent-photo{background:repeating-conic-gradient(#42544d 0 25%,#3041
 .welcome::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#fff6 0.65px,transparent 1px);background-size:21px 21px;opacity:.32;mask-image:linear-gradient(115deg,black,transparent 42%,transparent 62%,black);z-index:-1}
 .welcome .plate{height:min(40%,240px);aspect-ratio:1;position:relative;display:grid;place-items:center;margin-bottom:8px;border:1px solid #ffefc959;border-radius:50%}
 .plate small{position:absolute;left:50%;bottom:calc(100% + 20px);transform:translateX(-50%);white-space:nowrap;color:#fcd6a4;letter-spacing:.23em;font-size:12px}
-.plate img{position:absolute;width:92%;height:92%;border-radius:50%;object-fit:cover;object-position:59% 50%}
+.plate img{background:radial-gradient(circle at 50% 38%,#797ca7,#4d4f75 78%);position:absolute;width:92%;height:92%;border-radius:50%;object-fit:cover;object-position:54% 50%}
 .plate::before{content:"";position:absolute;inset:-18px;border-radius:50%;background:repeating-conic-gradient(#ffe1be85 0 .45deg,transparent .45deg 6deg);mask:radial-gradient(closest-side,transparent 95%,black 96%)}
 .plate .orbit{position:absolute;inset:-7px;border:2px solid transparent;border-top-color:#ffd6a6;border-radius:50%;animation:observe 2.8s linear infinite}
 .plate .orbit::after{content:"";position:absolute;top:14.64%;right:14.64%;width:10px;height:10px;transform:translate(50%,-50%);border-radius:50%;background:#ffdaa0;box-shadow:0 0 14px #ffc383}
@@ -358,7 +358,7 @@ body[data-mode=make] .stage .at-season{grid-area:3/1/4/-1;justify-self:start}
 #atelier .sample-mode [aria-pressed=true]{background:var(--accent);color:var(--on)}
 #atelier p.browse-note{margin:6px 0 9px;font-size:12.5px}
 #atelier .said .next-step{border:0;border-radius:18px;padding:3px 11px;background:var(--accent);color:var(--on);text-decoration:none;font:600 13px system-ui}
-#atelier .plate-no{position:absolute;left:6px;top:5px;font:italic 12px Georgia,serif;color:#fff}
+#atelier .plate-no{position:absolute;left:6px;top:5px;font:italic 12px Georgia,serif;color:var(--on-backing,#fff)}
 #atelier .pick:hover img,#atelier .pick:focus-visible img{background:#64657c}
 #atelier .card .pick:hover b{color:var(--accent)}
 #atelier .card .pips[hidden],#atelier .card>small[hidden],#atelier .mix[hidden],#atelier .legend[hidden]{display:none}
@@ -380,7 +380,7 @@ body[data-mode=make] .stage .at-season{grid-area:3/1/4/-1;justify-self:start}
 .guide header,.guide-strip,.guide-heading,.guide-find div{display:flex;align-items:center;justify-content:space-between;gap:5px}
 .guide header h2,.guide-heading h3,.guide p{margin:0}
 .guide-strip .guide-thumb{min-width:0;flex:1;padding:2px;background:none;border:0;border-radius:50%;cursor:pointer}
-.guide-thumb img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%}
+.guide-thumb img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:56% 50%;border-radius:50%;background:var(--backing,#555669)}
 .guide-thumb[aria-pressed=true],.guide-thumb:hover{outline:2px solid var(--accent)}
 .guide-heading{text-align:center;margin:6px 0 18px}
 .guide-heading h3{font:700 clamp(18px,1.6vw,23px)/1.6 serif}

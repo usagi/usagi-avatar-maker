@@ -39,6 +39,7 @@ body[data-mode=make] :is(.tf-tag,.tf-chips,.tf-inset,.tf-surface,.tf-wait){displ
 .tf-inset{position:absolute;right:16px;top:16px;width:190px;margin:0;border-radius:12px;overflow:hidden;background:var(--un-surface,#2c3a35);border:1px solid var(--un-boundary,#5d7263)}
 .tf-inset canvas{display:block;width:100%!important;height:118px!important;border-radius:0!important;cursor:default}
 .tf-inset figcaption{padding:5px 10px;font-size:12px;color:var(--muted)}
+canvas.tf-coat.over{background:none;pointer-events:none}
 canvas.tf-surface{position:absolute;inset:0;height:100%!important;background:var(--room,#364340)}
 .tf-wait{position:absolute;inset:0;margin:0;display:grid;place-items:center;border-radius:16px;background:var(--room,#364340e6);color:var(--ink)}
 [hidden]{display:none!important}
@@ -107,7 +108,7 @@ canvas.tf-surface{position:absolute;inset:0;height:100%!important;background:var
 #transfer .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 @media(max-width:820px){#transfer{margin-top:12px;min-height:0}.tf-inset{width:130px}.tf-inset canvas{height:80px!important}body:not([data-mode=make]) article canvas{height:clamp(260px,46vh,440px)}}
 /* Preserve the orbit and zoom controls of the maker beneath the comparison. */
-canvas.tf-coat{pointer-events:none;width:100%;background:#555669}
+canvas.tf-coat{pointer-events:none;width:100%;background:var(--room,#555669)}
 .tf-compare{margin:10px 0 14px}
 .tf-compare [role=group]{display:flex;gap:4px;background:var(--ground);border-radius:12px;padding:4px}
 #transfer .tf-compare button{flex:1;justify-content:center;min-height:38px;padding:6px;font-size:14px;border:0;background:transparent;color:var(--muted)}

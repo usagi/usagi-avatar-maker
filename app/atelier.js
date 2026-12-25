@@ -197,7 +197,7 @@ export function coatColourName(hex, nearest) {
  * `sheet` is the empty box beside the rabbit and `stage` the box around it. `recipe` is what
  * `mountRecipe` returned. `look` holds the views: whole(), face(), ears(), feet().
  * `colourName(hex)` names a colour; `handOver()` goes on to handing the rabbit over.
- * `pictures` is the folder of the samples' pictures, one `<id>.jpg` each.
+ * `pictures` is the folder of the samples' pictures, one `<id>.webp` each, clear around the rabbit.
  * `storage` keeps the rabbit being made on this device between visits (null: nowhere).
  * Returns `{sync()}`, to call when the rabbit was changed without the recipe telling.
  */
@@ -366,7 +366,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       // The only sample in the mix stays: a rabbit is made from at least one.
       if (!toggleSample(recipe.currentRecipe(), id)) { said.textContent = "見本は一つ以上必要です。"; return; }
       edit(r => { toggleSample(r, id); });
-    } }, h("img", { src: pictures + id + ".jpg", alt: "", decoding:"async" }), h("span", {class:"plate-no","aria-hidden":"true"},String(index+1).padStart(2,"0")), h("span", { class: "tick" }, icon("check")), h("b", {}, name));
+    } }, h("img", { src: pictures + id + ".webp", alt: "", decoding:"async" }), h("span", {class:"plate-no","aria-hidden":"true"},String(index+1).padStart(2,"0")), h("span", { class: "tick" }, icon("check")), h("b", {}, name));
     const steps = Array.from({ length: SHARES }, (_, i) => h("button", { type: "button", "aria-label": name + "の割合 " + (i + 1) + " / " + SHARES,
       onclick: () => edit(r => { r.bases.find(b => b.id === id).weight = i + 1; }) }));
     const pips = h("div", { class: "pips", role: "group", "aria-label": name + "の割合" }, h("small", { "aria-hidden": "true" }, "少"), ...steps, h("small", { "aria-hidden": "true" }, "多"));
@@ -725,10 +725,41 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       feedback.textContent="写真を保存できませんでした。"+error.message;
     } finally {shutter.disabled=false;}
   }},"この瞬間を保存（PNG）");
+  // The same gesture as a film, for places where a picture cannot show it.
+  const reel = h("button", {type:"button",class:"btn small",hidden:typeof VideoEncoder==="undefined",onclick:async()=>{
+    if(photo.filming){photo.filming.abort();return;}
+    const pose = choices.find(b=>b.getAttribute("aria-pressed")==="true")?.textContent?.trim() ?? "";
+    const isEn = document.documentElement.lang === "en";
+    const title = (identity.name.value.trim() || (isEn ? "rabbit" : "うさぎ"))+(isEn ? " - " : "・")+pose;
+    const others=[...studio.children].filter(node=>node!==reel&&node!==feedback);
+    for(const node of others)node.inert=true;
+    reel.textContent="動画をやめる";
+    const say=share=>{feedback.textContent="動画を作っています… "+Math.round(100*share)+"%";};
+    say(0);
+    try {
+      // A film has no transparency: it is made in the lit room, or on the colour that was picked.
+      photo.background(painted ? color.value : undefined, false);
+      const film=await photo.film(Math.min(1920,Number(size.value)||1280),title,say);
+      if(!film)feedback.textContent="動画をやめました。";
+      else {
+        const url=URL.createObjectURL(new Blob([film.bytes],{type:"video/mp4"}));
+        h("a",{href:url,download:film.filename}).click();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        feedback.textContent="動画を保存しました（"+film.seconds.toFixed(1)+" 秒・"+film.width+" × "+film.height+"）";
+      }
+    } catch(error){
+      feedback.textContent="動画を保存できませんでした。"+error.message;
+    } finally {
+      for(const node of others)node.inert=false;
+      reel.textContent="しぐさを動画で保存（MP4）";
+      if(sheet.classList.contains("shooting"))backdrop();
+    }
+  }},"しぐさを動画で保存（MP4）");
   function tick(cue, held, error) {
     back.disabled=!cue||cue.t<=0;
     forward.disabled=!cue||cue.t>=cue.duration;
     scrub.disabled = !cue;
+    if (!photo.filming) reel.disabled = !cue;
     scrub.max = cue?.duration ?? 1;
     scrub.value = cue?.t ?? 0;
     clock.textContent = error ?? (cue ? cue.t.toFixed(2) + " / " + cue.duration.toFixed(2) + " 秒" : "自然なしぐさ");
@@ -794,14 +825,15 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     }
   });
   invitations.prepend(album.welcome);
-  sheet.append(h("section", { class: "shoot", "data-un-surface": "moon" },
+  const studio = h("section", { class: "shoot", "data-un-surface": "moon" },
     h("header", {}, h("h2", {}, "撮影スタジオ"), exit),
     caption,
     h("div", { class: "choice" }, ...choices),
     scrub, h("div", {class:"playback"}, toggle, back, forward, clock),
     h("div", { class: "backdrop" }, h("label", {}, "背景色", color), room, h("label", {}, clear, "背景を透過")),
     h("label", { class: "resolution" }, "撮影解像度", size),
-    shutter, album.pose, album.result, feedback, receipt));
+    shutter, reel, album.pose, album.result, feedback, receipt);
+  sheet.append(studio);
   // Save explicitly, never evict another candidate. A thumbnail records
   // the angle at capture; applying a look keeps the live camera unchanged.
   const shelf = h("section", { class: "panel saved", "data-un-surface": "moon", hidden: true, "aria-label": "残した候補" });

@@ -65,7 +65,7 @@ button:disabled{opacity:.5}#roll{background:#edb2ce;color:#261925;font-size:20px
 <div class="studio"><div class="stage"><nav aria-label="プレビュー"><button id="whole">全身</button><button id="ears">耳を接写</button><label><input type="checkbox" id="compare">三羽を比較</label></nav>
 <details id="viewTools"><summary>毛衣・姿勢・カメラ</summary><label>毛衣 <select id="season"><option>冬毛</option><option>夏毛（ホッキョクウサギ南部個体群）</option><option>夏毛（ホッキョクウサギ北部個体群）</option><option>冬毛（ユキウサギ青色型）</option><option>秋の換毛の途中</option><option>春の換毛の途中</option><option>秋の換毛の始まり</option><option>春の換毛の始まり</option><option>秋の換毛の終わり</option><option>春の換毛の終わり</option></select></label> <label><input type="checkbox" id="normalView">法線 RGB（ワールド空間）</label> <label><input type="checkbox" id="rgbDiffuse">基本拡散照明（RGB試作）</label> <label><input type="checkbox" id="omitGrazing">暗色毛の視線依存反射を除いて比較</label> <label><input type="checkbox" id="fiberSpecular">暗色毛の異方性反射（試作）</label> <label><input type="checkbox" id="omitEyePanel">角膜の面光源反射を除いて比較</label> <label>主光源の方位差 <select id="keyAngle"><option value="0">0°</option><option value="-60">−60°</option><option value="60">＋60°</option></select></label> <label>角膜用面光源の方位差 <select id="panelAngle"><option value="0">0°</option><option value="-30">−30°</option><option value="30">＋30°</option></select></label> <label>描画解像度 <select id="renderScale"><option value="auto">端末に合わせる</option><option value="2">CSSピクセルあたり縦横2倍</option></select></label> <label>被毛品質 <select id="furQuality"><option value="0">従来</option><option value="6">軽量（省メモリ）</option><option value="18" selected>高品質（標準）</option><option value="20">ウルトラ（毛房密度2倍）</option><option value="custom" disabled>個別設定</option></select></label> <label>被毛の描画方式 <select id="furRenderer"><option value="0">シェル＋差し毛（従来）</option><option value="3">基底面のみ（比較用）</option><option value="4">シェルのみ（比較用）</option><option value="5">差し毛のみ</option><option value="6">差し毛のみ・重力あり</option><option value="7">GPU毛カード（等間隔）</option><option value="8">GPU毛カード（面積配分）</option><option value="9">GPU毛カード（面内分散）</option><option value="10">GPU毛カード（同幅・面中央）</option><option value="11">GPU毛カード（毛先カットアウト）</option><option value="12">GPU毛カード（顎下を細く）</option><option value="13">GPU毛カード（顎から胸への毛流れ）</option><option value="14">GPU毛カード（縁の透過）</option><option value="15">GPU毛カード（縁の透過・逆順比較）</option><option value="16">GPU毛カード（深度書込なし）</option><option value="17">GPU毛カード（深度書込なし・逆順比較）</option><option value="18" selected>GPU毛カード（加重合成）</option><option value="19">GPU毛カード（加重合成・逆順）</option><option value="20">GPU毛カード（加重合成・倍密度）</option><option value="21">GPU毛カード（加重合成・二節）</option><option value="22">GPU毛カード（二節・毛丈分布）</option><option value="23">GPU毛カード（二節・頬の毛流れ）</option><option value="24">頬の毛流れ・幅広の毛先</option><option value="25">頬の毛流れ・縁の被覆増加</option><option value="26">頬の毛流れ・毛房の角度分散</option><option value="27">頬の毛流れの重み（青0〜赤1）</option><option value="28">頬から下顎へ続く毛流れ</option><option value="29">下顎の毛流れ・毛先ノイズなし</option><option value="30">標準品質・顎下の毛向き比較</option></select></label> <label>表示 <select id="layer"><option>被毛</option><option>皮膚</option><option>骨格リグ</option></select></label> <label><input type="checkbox" id="motion">首と耳の運動</label> <label><input type="checkbox" id="sniff">鼻のひくつき</label> <button id="front">正面</button> <button id="oblique">斜め</button><label>耳の姿勢 <select id="earSpread"><option value="0">基準</option><option value="12">左右へ開く</option><option value="-8">立てる</option></select></label><button id="noticeLeft">左からの気配</button> <button id="noticeRight">右からの気配</button><label>瞼 <select id="lid"><option>開く</option><option>細める</option><option>閉じる</option></select></label> <label>開口 <input type="range" id="mouthOpen" min="0" max="100" value="0"></label><button id="blink">まばたき</button> <label><input type="checkbox" id="third">瞬膜</label><label>足の姿勢 <select id="feet"><option>荷重</option><option>畳む</option></select></label><button id="sole">足裏</button></details><article><section><h2>ユキウサギ <i>Lepus timidus</i></h2><canvas aria-label="ユキウサギ"></canvas>
 <div class="welcome" role="status" aria-live="polite">
-<div class="plate"><small>うさぎ観察帖　⁄　見本</small><div class="orbit"></div><img src="samples/lepus-timidus.jpg" alt="冬毛のユキウサギの模型"><span>02</span></div>
+<div class="plate"><small>うさぎ観察帖　⁄　見本</small><div class="orbit"></div><img src="samples/lepus-timidus.webp" alt="冬毛のユキウサギの模型"><span>02</span></div>
 <div class="specimen"><b>ユキウサギ</b><i lang="la">Lepus timidus</i></div>
 <div class="field-note">冬の白い毛に、耳先の黒がちょこんと残ります。</div>
 <div class="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -88,7 +88,19 @@ button:disabled{opacity:.5}#roll{background:#edb2ce;color:#261925;font-size:20px
 <p>アプリのコードは MIT ライセンスです。参考資料の権利は各権利者に帰属します。作ったうさぎには「うさぎアバター利用条件」があります。</p>
 <p><a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">使用しているライブラリの著作権表示とライセンス ↗</a></p>
 </section></dialog>
-<script type="module">
+<script>
+// A page part lost on the way leaves nothing running that could say so. Answer in both languages.
+addEventListener("error",event=>{
+  const hello=document.getElementById("hello");
+  if(!(event.target instanceof HTMLScriptElement)||!hello)return;
+  const again=document.createElement("button");
+  again.type="button";
+  again.className="btn small";
+  again.textContent="再読み込み / Reload";
+  again.onclick=()=>location.reload();
+  hello.replaceChildren("読み込めませんでした。通信を確かめてください。 / Could not load the page. Check your connection. ",again);
+},true);
+</script><script type="module">
 import {nearestColorName} from "./color-name.js";
 import {bases,mountRecipe} from "./recipe.js";
 import {officialPage} from "./site-links.js";
@@ -277,7 +289,7 @@ try{
      canvases[0].classList.toggle("transparent-photo",transparent);
      draw();
    },
-   leave(){tickPhoto=null;held=false;cue=null;photo.background();updateMotion()},
+   leave(){photo.filming?.abort();tickPhoto=null;held=false;cue=null;photo.background();updateMotion()},
    pause(t=cue?.t){
      held=true;cancelAnimationFrame(frame);
      if(cue)cue.t=Math.max(0,Math.min(t,cue.duration));
@@ -297,6 +309,36 @@ try{
        return {blob,filename:fileStem(title)+"-"+Date.now()+".png"};
      } finally {
        if(edge)draw();
+     }
+   },
+   // The whole gesture from its first frame, then a short rest. The rig is posed for each
+   // frame, so the film is smooth however long each one takes.
+   filming:null,
+   async film(edge,title,progress){
+     if(!cue)throw Error("しぐさを選んでください");
+     photo.pause(0);
+     const stop=photo.filming=new AbortController(),gesture=cue;
+     const {filmMaker,FPS}=await import("./film.js");
+     const local=renderer?null:filmMaker(),count=Math.ceil(gesture.duration*FPS)+12;
+     let made=false;
+     try{
+       for(let i=0;i<count;i++){
+         if(stop.signal.aborted)return null;
+         gesture.t=Math.min(gesture.duration,i/FPS);
+         if(motion.checked)time+=1/FPS;
+         if(sniff.checked)sniffMotion.step(1/FPS);
+         tickPhoto?.(gesture,true);
+         renderFrame(i?1/FPS:0,edge);
+         if(local)await local.add(canvases[0]);else await renderer.capture("film");
+         progress((i+1)/count);
+       }
+       const result=local?await local.finish():await renderer.film(true);
+       made=true;
+       return {...result,filename:fileStem(title)+"-"+Date.now()+".mp4"};
+     }finally{
+       photo.filming=null;
+       if(!made){local?.stop();await renderer?.film(false).catch(()=>{});}
+       if(tickPhoto)photo.pause(0);
      }
    }
  };
@@ -612,7 +654,7 @@ try{
    if(shownSample===key)return;
    shownSample=key;
    const img=welcome.querySelector("img");
-   img.src="samples/"+sample.id+".jpg";img.alt=sample.name+"の見本";
+   img.src="samples/"+sample.id+".webp";img.alt=sample.name+"の見本";
    welcome.querySelector(".plate span").textContent=String(i+1).padStart(2,"0");
    welcome.querySelector(".specimen b").textContent=active>1?"見本を混ぜています":sample.name;
    welcome.querySelector(".specimen i").textContent=active>1?species.filter((_,j)=>weights[j]>0).map(x=>x.name).join(" × "):sample.latin;

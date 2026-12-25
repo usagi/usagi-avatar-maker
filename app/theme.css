@@ -109,3 +109,7 @@ html[data-un-theme] #atelier:not([data-own]) .said .next-step{background:var(--u
 /* The standing rabbit is previewed in the room of src/stage.rs, by night and by day. */
 html[data-un-theme]{--room:radial-gradient(ellipse 58% 17% at 50% 86%,#edd4a34d,#edd4a300),radial-gradient(ellipse 95% 95% at 57% 27%,#797ca7,#4d4f75 55%,#262a4a 115%)}
 html[data-un-theme=midnight-sun]{--room:radial-gradient(ellipse 58% 17% at 50% 86%,#fff9e9b8,#fff9e900),radial-gradient(ellipse 95% 95% at 57% 27%,#dfd9f0,#c3bbdb 55%,#a69dc4 115%)}
+/* The same light behind the small pictures of the samples. */
+html[data-un-theme]{--backing:radial-gradient(ellipse 80% 95% at 55% 35%,#7376a0,#4b4d73);--on-backing:#fff}
+html[data-un-theme=midnight-sun]{--backing:radial-gradient(ellipse 80% 95% at 55% 35%,#e3def2,#c3bbdb);--on-backing:#2b2747}
+#atelier .shoot>.btn.small{margin:8px 8px 0 0}

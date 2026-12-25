@@ -7,7 +7,7 @@
 ## Get Started in 3 Steps
 
 1. **Pick and blend a species** — Open the **Field Guide**, start from one of 9 real lagomorph species/breeds, and adjust ears, face, and body proportions (or mix multiple bases and compare saved looks).
-2. **Style coat & capture photos** — Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs.
+2. **Style coat & capture photos** — Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs, or save the whole motion as an MP4 video.
 3. **Save or export** — Click **Share** to export **VRM 1.0**, **Unity (incl. VRChat)**, **U.N. Avatar**, a single-rabbit **design file**, or a **share link**.
 
 ---
@@ -17,8 +17,8 @@
 | Field Guide (9 species & blending) | Coat & Markings (summer / winter) |
 |---|---|
 | ![Field Guide with 9 real species presets](media/en-02-guide.webp) | ![Coat colors and markings editor](media/en-05-coat.webp) |
-| **Photo Studio (8 motions, transparent PNG)** | **Share & Export (Unity / VRM 1.0 / design)** |
-| ![Photo studio capturing ear wash motion](media/en-03-studio.webp) | ![Unity and VRM 1.0 export modal](media/en-04-export.webp) |
+| **Photo Studio (8 motions, transparent PNG, video)** | **Share & Export (Unity / VRM 1.0 / U.N. Avatar)** |
+| ![Photo studio capturing ear wash motion](media/en-03-studio.webp) | ![Unity, VRM 1.0 and U.N. Avatar export page](media/en-04-export.webp) |
 
 ---
 

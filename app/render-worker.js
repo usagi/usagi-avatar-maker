@@ -5,6 +5,8 @@
 // shader as the in-page renderer. Capture in the draw task before presentation.
 import init,{prepare_offscreen,study_shader,open,unpack_skin,unpack_edit} from "./pkg/usagi_study.js";
 import {warm} from "./warm.js";
+import {filmMaker} from "./film.js";
+let film;
 let canvas,device,pipelines,view,queue;
 function draw({args,mouth,ears}){
  const [w,h]=args;
@@ -51,6 +53,18 @@ async function run({op,args}){
  case "photo":
    draw(args[0]);
    return canvas.convertToBlob();
+ // One frame of a film: drawn like any other, then handed to the encoder in the same turn.
+ case "film":
+   draw(args[0]);
+   film??=filmMaker();
+   await film.add(canvas);
+   return;
+ case "filmEnd":{
+   const made=film;
+   film=null;
+   if(!args[0]){made?.stop();return null}
+   return made.finish();
+ }
  case "thumbnail":{
    draw(args[0]);
    const target=new OffscreenCanvas(380,236);

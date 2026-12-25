@@ -1,3 +1,4 @@
+// The canvas is clear around the rabbit, so the page's room shows behind it.
 // Compare the export worker's actual atlas and bind mesh in the live camera.
 // The importer uses Unity's noise asset. Here we synthesize a seeded mask
 // with similar grain. Lighting, compression and filtering are approximations.
@@ -66,7 +67,7 @@ export async function mountCoat(canvas,bytes,onError){
     if(errors.length)throw Error(errors[0].message);
     d.pushErrorScope("validation");
     const format=navigator.gpu.getPreferredCanvasFormat();
-    ctx.configure({device:d,format,alphaMode:"opaque"});
+    ctx.configure({device:d,format,alphaMode:"premultiplied"});
     const U=GPUBufferUsage;
     function buffer(size,usage,src){
       const buf=d.createBuffer({size,usage:usage|U.COPY_DST});
@@ -118,7 +119,7 @@ export async function mountCoat(canvas,bytes,onError){
       }else if(last&&matrix.every((x,i)=>x===last[i]))return;
       last=matrix;d.queue.writeBuffer(uniform,0,matrix);
       const cmd=d.createCommandEncoder();
-      const p=cmd.beginRenderPass({colorAttachments:[{view:ms.createView(),resolveTarget:ctx.getCurrentTexture().createView(),loadOp:"clear",clearValue:[85/255,86/255,105/255,1],storeOp:"discard"}],
+      const p=cmd.beginRenderPass({colorAttachments:[{view:ms.createView(),resolveTarget:ctx.getCurrentTexture().createView(),loadOp:"clear",clearValue:[0,0,0,0],storeOp:"discard"}],
         depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:"clear",depthStoreOp:"discard"}});
       p.setPipeline(base);
       for(const [i,index] of [coat,parts].entries()){p.setBindGroup(0,surfaces[i]);p.setIndexBuffer(index,"uint32");p.drawIndexed(indices[i].length);}

@@ -114,7 +114,7 @@ export function mountGuide({h, pictures, begin, finish, show, view, compose}) {
   const strip=species.map((s,i)=>{
     const b=button("",()=>page(i),"guide-thumb");
     b.setAttribute("aria-label",s.name+"のページ");
-    b.append(h("img",{src:pictures+s.id+".jpg",alt:"",decoding:"async"}));
+    b.append(h("img",{src:pictures+s.id+".webp",alt:"",decoding:"async"}));
     return b;
   });
   const focus=button("",()=>view(entries[species[index].id].angle));

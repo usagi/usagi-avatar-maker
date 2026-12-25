@@ -89,7 +89,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
   const fur = h("canvas", { class:"tf-surface tf-coat", hidden:true, "aria-label":"Unity向けの毛並みの近似表示" });
   stage.insertBefore(fur,wait);
   let surface = null;
-  let coatView = null, preparing = false, issue = "", generation = 0;
+  let coatView = null, dressed = false, preparing = false, issue = "", generation = 0;
   const makerButton = button("メーカー", "", () => toggle(false));
   const unityButton = button("Unityの毛並み", "", () => toggle(true));
   const note = h("small", { role:"status" });
@@ -110,6 +110,8 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     preparing=false;
     coatView?.dispose();
     coatView=null;
+    dressed=false;
+    fur.classList.remove("over");
     fur.hidden=true;
     issue="";
     report();
@@ -168,19 +170,42 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     surfaceCanvas.hidden = true;
     wait.hidden = !standing;
     if (!standing) return;
-    // The standing rabbit is the surface that goes into the file. Its fur is Unity's to draw.
+    // The standing rabbit is the surface that goes into the file. Its fur follows once the maps are
+    // painted, except in a VRM, which has none.
     // Construct the standing surface only for formats which need it.
     wait.textContent = "立ち姿を用意しています…（10 秒ほど）";
     Promise.resolve(exportState()).then(state=>exporter.preview(state, true)).then(mesh => {
       if (request !== previewed || page.dataset.mode !== "out" || out.kind === 0) return;
-      surface ??= mountSurfacePreview(surfaceCanvas);
+      surface ??= mountSurfacePreview(surfaceCanvas, (matrix, w, h) => { if (dressed) coatView?.draw(matrix, w, h); });
       surfaceCanvas.hidden = false;
       wait.hidden = true;
       surface.show(mesh);
-    }, error => {
+      if (out.kind !== 2) return dress(request);
+    }).catch(error => {
       if (request !== previewed || error instanceof Stopped || out.kind === 0) return;
       wait.textContent = "立ち姿を表示できません ／ " + error.message;
     });
+  }
+  // Fur over the standing surface, from the maps that go into the file.
+  async function dress(request) {
+    const token = ++generation, last = chips.lastElementChild, format = last.textContent;
+    const current = () => token === generation && request === previewed;
+    preparing = true;
+    last.textContent = "毛並みを描いています…";
+    try {
+      const [module, bytes] = await Promise.all([import("./unity-coat.js"), exportState().then(state => exporter.coat(state, undefined, true))]);
+      if (!current()) return;
+      const ready = await module.mountCoat(fur, bytes, () => { if (current()) resetCoat(); });
+      if (!current()) { ready.dispose(); return; }
+      coatView = ready;
+      dressed = true;
+      fur.classList.add("over");
+      fur.hidden = false;
+      surface.draw();
+      last.textContent = format;
+    } catch (error) {
+      if (current() && !(error instanceof Stopped)) last.textContent = "毛並みは表示できません。ファイルには入ります。";
+    } finally { if (token === generation) preparing = false; }
   }
   function mirror(source) {
     return h("input", { class: "field", maxlength: source.maxLength, value: source.value, placeholder: "（入れなくてもよい）", "aria-label": source === identity.name ? "名前" : "作者",
@@ -403,6 +428,8 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         exporter.stop();
         out = { step: 2, kind: out.kind, problem: "書き出し中に内容が変わったため、古いファイルの書き出しを中止しました。もう一度書き出してください。" };
       }
+      // Come back to the first page, where the link and the design are. The destination stays chosen.
+      if (out.step === 2 && !out.problem) out = { step: 1, kind: out.kind };
       if (out.step === 3 || out.step === "done") {
         const kind = KINDS[out.kind];
         if (out.step === "done") showTag(out.snapshot?.name ?? "", authorNote(out.snapshot?.author ?? ""));

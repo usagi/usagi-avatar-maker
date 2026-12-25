@@ -267,10 +267,9 @@ impl ExportJob {
         if self.textures.is_none() { self.textures = Some(self.model.as_ref().ok_or("not shaped yet")?.bake(&self.coat)); }
         Ok(())
     }
-    /// Inspect the same baked maps and seated surface that pack() will use.
+    /// Inspect the same baked maps and surface that pack() will use.
     pub fn coat_preview(&self) -> Result<Vec<u8>, JsValue> {
         let (Some(model), Some(textures)) = (&self.model, &self.textures) else { return Err("not painted yet".into()) };
-        if self.standing { return Err("expected a seated rabbit".into()); }
         Ok(package::coat_preview(model, textures))
     }
     /// The file: kind 0 the rabbit rig and 1 the Humanoid rig as a .unitypackage, 2 the Humanoid rig

@@ -41,10 +41,10 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 | 小さな図鑑（実在9種をブレンド） | 毛色・模様（夏毛・冬毛も調整） |
 |---|---|
 | ![9種類の見本から選べる小さな図鑑](docs/media/ja-02-guide.webp) | ![毛色と模様のカスタマイズ画面](docs/media/ja-05-coat.webp) |
-| **撮影スタジオ（8種のしぐさ・透過PNG）** | **書き出し・共有（Unity / VRM 1.0 / 設計図）** |
-| ![しぐさを止めて撮影できるフォトスタジオ](docs/media/ja-03-studio.webp) | ![UnityとVRM 1.0の書き出し画面](docs/media/ja-04-export.webp) |
+| **撮影スタジオ（8種のしぐさ・透過PNG・動画）** | **書き出し・共有（Unity / VRM 1.0 / U.N. Avatar）** |
+| ![しぐさを止めて撮影できるフォトスタジオ](docs/media/ja-03-studio.webp) | ![Unity・VRM 1.0・U.N. Avatarの書き出し画面](docs/media/ja-04-export.webp) |
 
-- **一羽を作って、また会う**: 9種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影できます。
+- **一羽を作って、また会う**: 9種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影し、しぐさ全体を MP4 の動画でも残せます。
 - **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（アルバム用写真 380×236 WebP・各撮影時の設計図/作者/連絡先・履歴をまとめて移行／撮影スタジオの高解像度 PNG は別保管／1 ZIP あたり上限 500 枚）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
 
 ### Unity / VRM 1.0 / U.N. Avatar で使う
@@ -131,10 +131,10 @@ The studio opens in Japanese for Japanese browsers and English otherwise. Use th
 | Field Guide (9 real species & breeds) | Coat & Markings |
 |---|---|
 | ![Field Guide with 9 real species presets](docs/media/en-02-guide.webp) | ![Coat colors and markings editor](docs/media/en-05-coat.webp) |
-| **Photo Studio (8 motions, transparent PNG)** | **Share & Export (Unity / VRM 1.0)** |
-| ![Photo studio capturing ear wash motion](docs/media/en-03-studio.webp) | ![Unity and VRM 1.0 export modal](docs/media/en-04-export.webp) |
+| **Photo Studio (8 motions, transparent PNG, video)** | **Share & Export (Unity / VRM 1.0 / U.N. Avatar)** |
+| ![Photo studio capturing ear wash motion](docs/media/en-03-studio.webp) | ![Unity, VRM 1.0 and U.N. Avatar export page](docs/media/en-04-export.webp) |
 
-- **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits.
+- **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits, or save the whole motion as an MP4 video.
 - **Local-first storage**: Albums and saved looks live locally in your browser. Use **album ZIP backup & restore** to move your album portraits (380×236 WebP), saved design/creator/contact per photo, and history across browsers/devices (high-res Photo Studio PNGs are saved separately; 500 photos per ZIP limit), or export a single-rabbit design file via Share. Shared links include the design, name, and any creator/contact info you enter.
 
 ### Unity, VRM 1.0 & U.N. Avatar Export

@@ -48,8 +48,9 @@ export function bounds(vertices) {
   return [low, high];
 }
 
-/** Draw on `canvas`. Returns `show({vertices, triangles})`, `clear()` and `draw()`. */
-export function mountSurfacePreview(canvas) {
+/** Draw on `canvas`. Returns `show({vertices, triangles})`, `clear()` and `draw()`. `follow(matrix, w, h)`
+ * hears each view as WebGPU has it, with depths from 0 to 1, for fur drawn over the surface. */
+export function mountSurfacePreview(canvas, follow) {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
   if (!gl) throw new Error("WebGL2 を使えない");
   const program = gl.createProgram();
@@ -86,11 +87,13 @@ export function mountSurfacePreview(canvas) {
     const distance = reach / Math.tan(fov / 2) / Math.min(1, aspect) * 1.12;
     const eye = [centre[0] + distance * Math.sin(yaw) * Math.cos(pitch), centre[1] + distance * Math.sin(pitch), centre[2] + distance * Math.cos(yaw) * Math.cos(pitch)];
     gl.useProgram(program);
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, "view"), false, camera(eye, centre, fov, aspect, distance * 0.05, distance * 4));
+    const view = camera(eye, centre, fov, aspect, distance * 0.05, distance * 4);
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, "view"), false, view);
     gl.uniform3fv(gl.getUniformLocation(program, "light"), unit([Math.sin(yaw + 0.7), 0.9, Math.cos(yaw + 0.7)]));
     gl.enable(gl.DEPTH_TEST);
     gl.bindVertexArray(array);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+    if (follow) follow(view.map((v, i) => i % 4 === 2 ? (v + view[i + 1]) / 2 : v), w, h);
   }
   let drag = null;
   canvas.onpointerdown = event => { if (event.button === 0) { canvas.setPointerCapture(event.pointerId); drag = { id: event.pointerId, x: event.clientX, y: event.clientY }; } };

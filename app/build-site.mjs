@@ -26,9 +26,9 @@ for(const [file,expected] of [['usagi_study_bg.wasm',info.generator],['first.bin
   if(paths.some(p=>bytes.includes(p))) throw Error('Local path in '+file);
 }
 const files=[
-  'album.js album-backup.js english.js language.js messages.js atelier.js avatar-data.js avatar-file.js avatar-random.js avatar-terms.js color-name.js export-client.js export-worker.js field-guide.js first.js recipe.js render-client.js render-worker.js restore.js skin-worker.js site-links.js sniff-motion.js species.js surface-preview.js theme.js transfer.js unity-coat.js unity-compression.js vrm-compression.js warm.js'.split(' '),
+  'album.js album-backup.js english.js language.js messages.js atelier.js avatar-data.js avatar-file.js avatar-random.js avatar-terms.js color-name.js export-client.js export-worker.js field-guide.js film.js first.js recipe.js render-client.js render-worker.js restore.js skin-worker.js site-links.js sniff-motion.js species.js surface-preview.js theme.js transfer.js unity-coat.js unity-compression.js vrm-compression.js warm.js'.split(' '),
   ['index.html','atelier.css','transfer.css','theme.css','unuit-theme.css','unuit-workspace.css','atelier-icon.svg','marking-guide.svg','unity-coat.wgsl','examples/trio.usagi.json'],
-  species.map(s=>'samples/'+s.id+'.jpg'),
+  species.map(s=>'samples/'+s.id+'.webp'),
   ['pkg/usagi_study.js','pkg/usagi_study_bg.wasm','pkg/first.json','pkg/first.bin','pkg/surface.bin']
 ].flat();
 // Read the notices before creating dist, so a missing file leaves nothing behind.

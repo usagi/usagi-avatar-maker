@@ -17,6 +17,9 @@ export function translate(s) {
   let m;
   if((m=s.match(/^(No\. \d+)　(.+)$/u)))return m[1]+' · '+word(m[2]);
   if((m=s.match(/^資料　(.+) ↗$/u)))return 'Source · '+word(m[1])+' ↗';
+  if((m=s.match(/^動画を作っています… (\d+)%$/u)))return 'Making the video… '+m[1]+'%';
+  if((m=s.match(/^動画を保存しました（([\d.]+) 秒・(\d+ × \d+)）$/u)))return 'Video saved ('+m[1]+' s, '+m[2]+')';
+  if((m=s.match(/^動画を保存できませんでした。(.*)$/u)))return 'Cannot save video. '+word(m[1]);
   if((m=s.match(/^約 (\d+) MB のファイルができます。$/u)))return 'File size: about '+m[1]+' MB.';
   if((m=s.match(/^リンクをコピーしました（(\d+) ?文字）。$/u)))return 'Link copied ('+m[1]+' characters).';
   if((m=s.match(/^次にすること（(.+)）$/u)))return 'Next steps ('+word(m[1])+')';
