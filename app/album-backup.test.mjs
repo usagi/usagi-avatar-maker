@@ -541,3 +541,63 @@ test("buildAlbumBackup skips unreadable/unsupported records with count, uses ded
     err => err instanceof BackupError && err.code === "TOO_MANY_PHOTOS" && err.max === 500
   );
 });
+
+test("refiled photo duplicate does not merge deleted source rabbit's missing photo into the target group", async () => {
+  const rabbitA = seedTwentyByTen().slice(0, 2); // 2 photos
+  const rabbitB = seedTwentyByTen().slice(10, 11); // 1 photo
+  const backupA = parseAlbumBackup(buildAlbumBackup(rabbitA).bytes);
+  const backupB = parseAlbumBackup(buildAlbumBackup(rabbitB).bytes);
+  // Move A[0] into B with refiled: true and B's rabbitId, and delete A[1].
+  const currentDb = [
+    { ...rabbitB[0], albumId: null, rabbitId: backupB.entries[0].rabbitId },
+    { ...rabbitA[0], albumId: rabbitB[0].id, refiled: true, rabbitId: backupB.entries[0].rabbitId },
+  ];
+  const plan = planAlbumRestore(backupA, currentDb);
+  assert.equal(plan.duplicates, 1);
+  assert.equal(plan.added, 1);
+  assert.equal(plan.conflicts, 0);
+  assert.equal(plan.existingOwnerByRabbitId.has(backupA.entries[0].rabbitId), false);
+
+  const mock = createMockOpenDb(currentDb);
+  const outcome = await commitAlbumRestore(mock.openDb, backupA, plan.existingFingerprint);
+  assert.equal(outcome.added, 1);
+  const restoredA1 = mock.state.rows.find(r => r.time === rabbitA[1].time);
+  assert.equal(restoredA1.albumId, null, "Restored photo must start its own group instead of merging into B");
+});
+
+test("legacy rabbitId-less refile ignores refiled oldest photo when deriving group identity", async () => {
+  const baseTime = Date.UTC(2026, 11, 1, 12, 0, 0);
+  const strip = r => { const c = { ...r }; delete c.rabbitId; return c; };
+  const [rawA1, rawA2] = seedTwentyByTen().slice(0, 2).map(strip);
+  const [rawB1, rawB2] = seedTwentyByTen().slice(10, 12).map(strip);
+  // Make p1 (from A) strictly older than p3 (from B) and p4 (added to B later).
+  const p1 = { ...rawA1, id: 1, albumId: null, time: baseTime + 1000 };
+  const p2 = { ...rawA2, id: 2, albumId: 1, time: baseTime + 2000 };
+  const p3 = { ...rawB1, id: 3, albumId: null, time: baseTime + 3000 };
+  const p4 = { ...rawB2, id: 4, albumId: 3, time: baseTime + 4000 };
+
+  // Path 1: Backup before move; then move p1 -> B (no rabbitId), delete p2; restore backup 1.
+  const backup1 = parseAlbumBackup(buildAlbumBackup([p1, p2, p3]).bytes);
+  const afterMove = [
+    { ...p1, albumId: 3, refiled: true },
+    p3,
+  ];
+  const plan1 = planAlbumRestore(backup1, afterMove);
+  assert.equal(plan1.conflicts, 0);
+  assert.equal(plan1.added, 1);
+  const mock1 = createMockOpenDb(afterMove);
+  await commitAlbumRestore(mock1.openDb, backup1, plan1.existingFingerprint);
+  const restoredP2 = mock1.state.rows.find(r => r.time === p2.time);
+  assert.equal(restoredP2.albumId, null, "Deleted p2 from A must not be routed into B");
+
+  // Path 2: Cross-device — device 2 restored backup 1, then imports backup 2 taken after moving p1 -> B and adding p4 -> B.
+  const backup2 = parseAlbumBackup(buildAlbumBackup([{ ...p1, albumId: 3, refiled: true }, p3, p4]).bytes);
+  const device2 = [p1, p2, p3];
+  const plan2 = planAlbumRestore(backup2, device2);
+  assert.equal(plan2.conflicts, 0);
+  assert.equal(plan2.added, 1);
+  const mock2 = createMockOpenDb(device2);
+  await commitAlbumRestore(mock2.openDb, backup2, plan2.existingFingerprint);
+  const restoredP4 = mock2.state.rows.find(r => r.time === p4.time);
+  assert.equal(restoredP4.albumId, p3.id, "New photo p4 from B must join B, not A");
+});

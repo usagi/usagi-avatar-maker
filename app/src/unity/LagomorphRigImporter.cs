@@ -124,7 +124,10 @@ namespace UsagiNetwork.Lagomorphs
             float wool = version >= 6 ? r.ReadSingle() : 0f;
             if (!(wool >= 0f && wool <= 1f)) throw new InvalidDataException("Invalid wool fraction");
 
+            var stamp = Stamp(path, data);
             var root = new GameObject(name);
+            try
+            {
             var armature = new GameObject("Armature").transform;
             armature.SetParent(root.transform, false);
             int boneCount = r.ReadInt32();
@@ -172,7 +175,7 @@ namespace UsagiNetwork.Lagomorphs
                 int a = (int)r.ReadSingle(), b = (int)r.ReadSingle(), c = (int)r.ReadSingle(), d = (int)r.ReadSingle();
                 weights[i] = new BoneWeight { boneIndex0 = a, boneIndex1 = b, boneIndex2 = c, boneIndex3 = d, weight0 = r.ReadSingle(), weight1 = r.ReadSingle(), weight2 = r.ReadSingle(), weight3 = r.ReadSingle() };
             }
-            var mesh = new Mesh { name = Stamp(path, data) };
+            var mesh = new Mesh { name = "Rabbit Building" };
             if (count > 65535) mesh.indexFormat = IndexFormat.UInt32;
             mesh.vertices = positions;
             mesh.normals = normals;
@@ -262,7 +265,8 @@ namespace UsagiNetwork.Lagomorphs
                 };
                 var avatar = AvatarBuilder.BuildHumanAvatar(root, description);
                 avatar.name = name + " Avatar";
-                if (!avatar.isValid || !avatar.isHuman) Debug.LogError("Unity did not accept " + name + " as a Humanoid: " + path);
+                if (!avatar.isValid || !avatar.isHuman)
+                    throw new System.InvalidOperationException("Unity did not accept " + name + " as a Humanoid: " + path);
                 avatar = Save(avatar, Beside(path, "Rabbit Avatar.asset"));
                 var animator = root.AddComponent<Animator>();
                 animator.avatar = avatar;
@@ -297,9 +301,15 @@ namespace UsagiNetwork.Lagomorphs
                     if (vrc != null) vrc.Invoke(null, new object[] { path, name, root, skin, bones, tips, sitClips });
                 }
             }
-            Object.DestroyImmediate(root);
+            mesh.name = stamp;
+            EditorUtility.SetDirty(mesh);
             AssetDatabase.SaveAssets();
             Debug.Log("Built " + name + " at " + Beside(path, "Rabbit.prefab"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         // Humanoid foot IK would pull both ankles toward missing IK targets.

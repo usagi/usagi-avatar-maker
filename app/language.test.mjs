@@ -42,4 +42,11 @@ test('all export kind labels and Unity/VRChat steps translate cleanly to English
   }
   assert.equal(translate('白.usagi.json のダウンロードを開始しました。'),'白.usagi.json download started.');
   assert.equal(translate('MB　のダウンロードを開始しました。'),' MB download started.');
+  for(const msg of [
+    '書き出し中に内容が変わったため、古いファイルの保存を中止しました。もう一度書き出してください。',
+    '書き出し中に内容が変わったため、古いファイルの書き出しを中止しました。もう一度書き出してください。',
+    '連絡先もこのファイルに含まれています。',
+  ]){
+    assert.doesNotMatch(translate(msg),/[ぁ-龠]/u,`Untranslated Japanese in: ${msg}`);
+  }
 });

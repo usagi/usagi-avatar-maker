@@ -554,11 +554,11 @@ try{
  }
  // The atelier: the sheet beside the rabbit, and the ways of looking at it on the rabbit.
  let atelier=null;
- const transfer=mountTransfer({onIdentity:()=>atelier?.saveIdentity(),followCamera:fn=>{coatCamera=fn;if(fn)draw()},onEnter:(mode,adopted)=>{if(mode==="make")atelier?.sync(adopted);else atelier?.leaveStudio()},openStudio:()=>{transfer.enter("make");atelier?.openStudio()},openBackup:()=>{transfer.enter("make");atelier?.openAlbumBackup()},copyLink:recipe.copyLink,saveDesign:recipe.saveFile,page:document.body,stage:canvases[0].parentElement,sheet:document.querySelector("#transfer"),
+ const transfer=mountTransfer({onIdentity:()=>{atelier?.saveIdentity();transfer.markEdited?.();},followCamera:fn=>{coatCamera=fn;if(fn)draw()},onEnter:(mode,adopted)=>{if(adopted)transfer.markEdited?.();if(mode==="make")atelier?.sync(adopted);else atelier?.leaveStudio()},openStudio:()=>{transfer.enter("make");atelier?.openStudio()},openBackup:()=>{transfer.enter("make");atelier?.openAlbumBackup()},copyLink:recipe.copyLink,saveDesign:recipe.saveFile,page:document.body,stage:canvases[0].parentElement,sheet:document.querySelector("#transfer"),
    tabs:{make:document.querySelector("#tabMake"),out:document.querySelector("#tabOut"),in:document.querySelector("#tabIn")},
    identity:recipe.identity,coat:()=>recipe.currentAvatar().recipe.coat,exportState:()=>views[0].export_state(),exporter,
    currentCode:recipe.currentCode,terms:usageTerms,hasView:()=>!viewFailed,stageImage,vrmThumbnail,tryOn:recipe.tryOn,showTerms});
- atelier=atelierRef=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,hasView:()=>!viewFailed,
+ atelier=atelierRef=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,hasView:()=>!viewFailed,onIdentityChange:()=>transfer.markEdited?.(),
    look:{borrowCamera,
      specimenCoat(design){views[0].set_coat_choice(readRecipe(design).choice);draw()},
      earPortrait:()=>orbit(0.8,0.05,2.6,4),
@@ -616,7 +616,7 @@ try{
    welcome.querySelector(".field-note").textContent=active>1?"写真は見本の一羽。耳や顔つきの変化を見てみよう。":notes[sample.id]??"";
  }
  if(!dev)recipe.subscribe(()=>{
-   transfer.markEdited?.();
+   if(document.body.dataset.mode!=="in")transfer.markEdited?.();
    if(welcome.isConnected)plate(proportions(recipe.currentRecipe()));
  });
  async function prepareDevice(canvas){

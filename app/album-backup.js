@@ -230,7 +230,8 @@ function resolveGroupIdentities(records) {
     const storedRabbitId = prepared
       .map(item => item.page.rabbitId)
       .find(id => typeof id === "string" && RABBIT_ID_RE.test(id));
-    const rabbitId = storedRabbitId ?? deriveRabbitId(prepared[0].photoId);
+    const origin = prepared.find(item => !item.page.refiled) ?? prepared[0];
+    const rabbitId = storedRabbitId ?? deriveRabbitId(origin.photoId);
     for (const item of prepared) {
       byLocalId.set(item.page.id, { ...item, rabbitId });
     }
@@ -747,7 +748,11 @@ export function planAlbumRestore(parsed, existingRecords = []) {
       const incomingDigest = entryContentDigest(entry);
       if (existingDigest === incomingDigest) {
         duplicateIds.push(entry.photoId);
-        if (!existingOwnerByRabbitId.has(entry.rabbitId)) {
+        if (
+          !existing.page.refiled &&
+          (!existing.page.rabbitId || existing.page.rabbitId === entry.rabbitId) &&
+          !existingOwnerByRabbitId.has(entry.rabbitId)
+        ) {
           existingOwnerByRabbitId.set(entry.rabbitId, existing.owner);
         }
       } else {

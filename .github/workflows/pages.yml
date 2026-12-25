@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ inputs.deploy && 'pages-deploy' || 'pages-verify' }}
+  cancel-in-progress: ${{ !inputs.deploy }}
 jobs:
   build:
     if: github.ref == 'refs/heads/main' && github.repository == 'usagi/usagi-avatar-maker'

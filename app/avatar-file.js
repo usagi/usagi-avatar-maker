@@ -2,7 +2,7 @@
 // .unitypackage. Only the container is read, as far as the code; no script, mesh or texture
 // in the file is run or unpacked, and every length is checked before it is used.
 // The code itself is checked by decodeAvatar (avatar-data.js).
-import { CODE_LIMIT } from "./avatar-data.js";
+import { CODE_LIMIT, decodeAvatar } from "./avatar-data.js";
 
 /** The largest glTF description read, and how far into an unpacked package the code is looked for. */
 export const JSON_LIMIT = 8 << 20;
@@ -74,8 +74,26 @@ async function fromPackage(bytes) {
     const [guid, kind] = name.split("/");
     if (kind === "asset") assets.set(guid, tar.subarray(body, body + size));
     if (kind === "pathname" && /(^|\/)UsagiAvatar\.txt$/.test(text.decode(tar.subarray(body, body + size)).split("\n")[0]) && assets.has(guid)) {
-      const line = text.decode(assets.get(guid)).split(/\r?\n/).find(line => CODE.test(line));
-      return accept(line);
+      const lines = text.decode(assets.get(guid)).split(/\r?\n/);
+      const markerIdx = lines.findIndex(line => /^Avatar data\b/i.test(line.trim()));
+      if (markerIdx >= 0) {
+        for (let i = markerIdx + 1; i < lines.length; i++) {
+          const candidate = lines[i].trim();
+          if (!candidate) continue;
+          if (CODE.test(candidate)) return accept(candidate);
+          break;
+        }
+      }
+      const candidates = lines.map(line => line.trim()).filter(line => CODE.test(line));
+      if (!candidates.length) return accept(undefined);
+      if (candidates.length === 1) return accept(candidates[0]);
+      for (const candidate of candidates) {
+        try {
+          await decodeAvatar(candidate);
+          return accept(candidate);
+        } catch { /* skip non-avatar strings matching prefix */ }
+      }
+      return accept(candidates.at(-1));
     }
   }
   throw new Error("うさぎのデータが入っていない");

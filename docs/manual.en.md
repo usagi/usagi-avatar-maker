@@ -41,7 +41,7 @@ Turn on **Protect highlights** on the VRM export step (it only adjusts exported 
 | Type | Contents | Best for | Storage & notes |
 |---|---|---|---|
 | **Browser album** | Photos, names, order, designs | Everyday browsing | Local to this browser (cleared if site data is wiped) |
-| **Album ZIP backup** | Album portraits (380×236 WebP), IDs, history, checksums | Moving devices / personal backup | Any folder you pick (high-res Photo Studio PNGs are saved separately; excludes saved looks & unsaved edits) |
+| **Album ZIP backup** | Album portraits (380×236 WebP), saved design/creator/contact per photo, IDs, history, checksums | Moving devices / personal backup | Any folder you pick (high-res Photo Studio PNGs are saved separately; 500 photos per ZIP limit; excludes saved looks & unsaved edits) |
 | **Design file** | One rabbit's shape, coat, name, etc. | Saving or sending one rabbit | Local JSON file (no photos) |
 | **Share link** | One rabbit's design, name, entered creator info | Sharing via chat or social media | URL fragment (no app server involved) |
 

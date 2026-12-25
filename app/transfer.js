@@ -151,7 +151,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
   const authorNote = author => "作者　" + (author || "未記入");
 
   // ---- Handing over.
-  let out = { step: 1, kind: 0 }, outDirty = false, previewed = 0, useFleece = false, originalTones = true;
+  let out = { step: 1, kind: 0 }, editGen = 0, previewed = 0, useFleece = false, originalTones = true;
   function showForm() {
     resetCoat();
     const kind = KINDS[out.kind], standing = out.kind !== 0;
@@ -183,8 +183,9 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
   async function write() {
     const kind = out.kind, name = identity.name.value.trim(), author = identity.author.value.trim();
     const fleece = kind !== 2 && useFleece;
-    const job = out = { step: 3, kind, phase: "shape" };
-    outDirty = false;
+    const startGen = editGen;
+    const snapshot = { name, author, hasContact: Boolean(identity.contact?.value?.trim()), fleece, originalTones };
+    const job = out = { step: 3, kind, phase: "shape", startGen };
     drawOut();
     try {
       const state = await exportState(), code = await currentCode();
@@ -192,7 +193,12 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
       if (out !== job) return;
       const bytes = await exporter.write(state, kind, { name, author, code, terms, fleece, originalTones, thumbnail }, phase => { if (out === job) { job.phase = phase; if (page.dataset.mode === "out") drawOut(); } });
       if (out !== job) return;
-      out = { step: "done", kind, saved: { url: URL.createObjectURL(new Blob([bytes])), file: fileStem(name) + (fleece ? "-fleece" : kind===2 && originalTones ? "-original" : "") + KINDS[kind].suffix, size: bytes.length } };
+      if (editGen !== startGen) {
+        out = { step: 2, kind, problem: "書き出し中に内容が変わったため、古いファイルの保存を中止しました。もう一度書き出してください。" };
+        if (page.dataset.mode === "out") drawOut();
+        return;
+      }
+      out = { step: "done", kind, startGen, snapshot, saved: { url: URL.createObjectURL(new Blob([bytes])), file: fileStem(name) + (fleece ? "-fleece" : kind===2 && originalTones ? "-original" : "") + KINDS[kind].suffix, size: bytes.length } };
       if (page.dataset.mode === "out") drawOut();
       save();
     } catch (error) {
@@ -283,9 +289,12 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         h("div", { class: "go" }, button("やめる", "quiet", () => { out = { step: 2, kind: out.kind }; exporter.stop(); drawOut(); }), h("small", {}, "このままお待ちください。")));
     } else {
       const { file, size } = out.saved;
+      const exportedName = nameOf(out.snapshot?.name ?? "");
+      const exportedAuthor = out.snapshot?.author || "";
+      const exportedContact = Boolean(out.snapshot?.hasContact);
       sheet.replaceChildren(h("h2", {}, "書き出しました"), h("p", { class: "lead", role: "status" }, file + "　" + Math.max(1, Math.round(size / 1e6)) + " MB　のダウンロードを開始しました。"),
-        h("div", { class: "card" }, h("b", {}, "次にすること（" + kind.place + "）"), out.kind!==2 && useFleece ? h("p",{},"UAM Fleece は同梱済みです。lilToon を導入してから、このファイルをすべてインポートしてください。") : null, h("ol", {}, ...kind.next.map(text => h("li", {}, text)))),
-        h("div", { class: "card" }, h("b", {}, "ファイルの中身"), name + "の設計図と利用条件が入っています。受け取った人は、このファイルから" + name + "をメーカーに迎えられます。"),
+        h("div", { class: "card" }, h("b", {}, "次にすること（" + kind.place + "）"), out.kind!==2 && out.snapshot?.fleece ? h("p",{},"UAM Fleece は同梱済みです。lilToon を導入してから、このファイルをすべてインポートしてください。") : null, h("ol", {}, ...kind.next.map(text => h("li", {}, text)))),
+        h("div", { class: "card" }, h("b", {}, "ファイルの中身"), exportedName + "の設計図と利用条件が入っています。受け取った人は、このファイルから" + exportedName + "をメーカーに迎えられます。", exportedAuthor ? h("small", { style: "display:block;margin-top:.35em" }, authorNote(exportedAuthor)) : null, exportedContact ? h("small", { style: "display:block;margin-top:.2em" }, "連絡先もこのファイルに含まれています。") : null),
         h("div", { class: "go" }, button("アトリエに戻る", "main", () => enter("make")), button("もう一度保存", "", save),
           button("別の形でも書き出す", "quiet", () => { URL.revokeObjectURL(out.saved.url); out = { step: 1, kind: out.kind }; drawOut(); })));
     }
@@ -381,14 +390,17 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
     // Release studio and comparison poses before reading any export state.
     onEnter(mode, adopted);
     if (mode === "out") {
-      if (out.step === "done" && outDirty) {
+      if (out.step === "done" && out.startGen !== editGen) {
         URL.revokeObjectURL(out.saved.url);
         out = { step: 1, kind: out.kind };
-        outDirty = false;
+      } else if (out.step === 3 && out.startGen !== editGen) {
+        exporter.stop();
+        out = { step: 2, kind: out.kind, problem: "書き出し中に内容が変わったため、古いファイルの書き出しを中止しました。もう一度書き出してください。" };
       }
       if (out.step === 3 || out.step === "done") {
         const kind = KINDS[out.kind];
-        showTag(identity.name.value.trim(), authorNote(identity.author.value.trim()));
+        if (out.step === "done") showTag(out.snapshot?.name ?? "", authorNote(out.snapshot?.author ?? ""));
+        else showTag(identity.name.value.trim(), authorNote(identity.author.value.trim()));
         if (hasView()) chips.replaceChildren(...kind.chips.map(text => h("span", { class: "chip" }, text)), h("span", { class: "chip quiet" }, kind.format));
         else chips.replaceChildren();
       } else {
@@ -401,5 +413,5 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
   }
   for (const [key, tab] of Object.entries(tabs)) tab.onclick = () => { if (page.dataset.mode !== key) enter(key); };
   enter("make");
-  return { enter, meetLink, markEdited() { if (out.step === "done") outDirty = true; } };
+  return { enter, meetLink, markEdited() { editGen++; } };
 }

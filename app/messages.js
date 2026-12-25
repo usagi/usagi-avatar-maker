@@ -108,8 +108,8 @@ export const MESSAGES = {
     en: "Backup and restore (personal ZIP)",
   },
   "backup.panel.hint": {
-    ja: "別端末への移動や控えに使える個人用ZIPです。共有リンクとは別です。",
-    en: "Personal ZIP for moving to another device or keeping a copy. Separate from share links.",
+    ja: "別端末への移動や控えに使える個人用ZIPです（各撮影時の設計図・作者・連絡先を含みます）。共有リンクとは別です。",
+    en: "Personal ZIP for moving to another device or keeping a copy (includes each photo's design, creator, and contact info as captured). Separate from share links.",
   },
   "backup.export.all": {
     ja: "すべて書き出す（ZIP）",
@@ -208,8 +208,8 @@ export const MESSAGES = {
     en: "Could not create backup. %{reason}",
   },
   "backup.error.tooMany": {
-    ja: "写真が上限（%{max}枚）を超えているため一度に書き出せません。「この子だけ書き出す」で分けて保存してください。",
-    en: "Cannot export more than %{max} photos at once. Use “Export selected rabbit” to back up one rabbit at a time.",
+    ja: "写真が上限（1回のZIPあたり%{max}枚）を超えているため書き出せません。別々の子であれば「この子だけ書き出す」で分けて保存してください（同一の1羽が501枚以上ある場合の分割出力は未対応）。",
+    en: "Cannot export more than %{max} photos per ZIP. If you have multiple rabbits, use “Export selected rabbit” to split them (splitting 501+ photos of a single rabbit is not yet supported).",
   },
   "backup.error.sizeLimit": {
     ja: "合計サイズが上限を超えているため一度に書き出せません。「この子だけ書き出す」で分けて保存してください。",

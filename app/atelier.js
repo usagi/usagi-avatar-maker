@@ -201,7 +201,7 @@ export function coatColourName(hex, nearest) {
  * `storage` keeps the rabbit being made on this device between visits (null: nowhere).
  * Returns `{sync()}`, to call when the rabbit was changed without the recipe telling.
  */
-export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver, pictures = "samples/", storage = null, openedFromLink = false, hasView = () => true }) {
+export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver, pictures = "samples/", storage = null, openedFromLink = false, hasView = () => true, onIdentityChange = () => {} }) {
   const identity = recipe.identity;
   const saved = h("p", { class:"draft-state", role:"status" },
     storage ? "編集すると、この端末に続きが残ります。" : "この端末では自動保存できません。設計図を保存してください。");
@@ -222,7 +222,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   }},"今の設計図を保存");
   const rescueRaw=h("button",{type:"button",class:"btn small",hidden:true,onclick:()=>{
     try {
-      const raw=storage?.getItem(STORE);
+      const raw=baseline??storage?.getItem(STORE);
       if(raw==null)return;
       const blob=new Blob([raw],{type:"application/json"});
       const url=URL.createObjectURL(blob);
@@ -242,6 +242,11 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       ?"Clear the unreadable draft and resume autosave? Your album photos will stay."
       :"読めない下書きを消去して自動保存を再開しますか？　アルバムの写真はそのまま残ります。"))return;
     try {
+      const current=storage?.getItem(STORE);
+      if(current!==baseline) {
+        unreadable=false;
+        return blocked("別の画面で保存内容が変わりました。今の設計図を保存してから再読み込みしてください。");
+      }
       storage?.removeItem(STORE);
       unreadable=false;
       baseline=null;
@@ -632,7 +637,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
 
   // 4 Name.
   const field = (key, label, note, hint) => {
-    const input = h("input", { maxlength: identity[key].maxLength, oninput: () => { identity[key].value = input.value; showTag(); keep(); } });
+    const input = h("input", { maxlength: identity[key].maxLength, oninput: () => { identity[key].value = input.value; onIdentityChange(); showTag(); keep(); } });
     const about = hint ? h("small", { id: "at-about-" + key }, hint) : null;
     if (about) input.setAttribute("aria-describedby", about.id);
     return { key, input, box: h("div", { class: "field" }, h("label", {}, h("span", {}, label, note ? h("em", {}, note) : null), input), about) };
@@ -749,6 +754,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   const album = mountAlbum({h, recipe, look, hasView,
     rename(value) {
       fields[0].input.value=identity.name.value=value;
+      onIdentityChange();
       showTag();
       keep();
     },

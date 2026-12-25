@@ -134,7 +134,8 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     const lang = document.documentElement.lang === "en" ? "en" : "ja";
     const unnamed = formatMessage(lang, "backup.unnamed");
     const list = (plan.rabbitNames.length ? plan.rabbitNames : plan.allRabbitNames).map(n => n || unnamed);
-    const shown = list.length > 8 ? list.slice(0, 8).join("、") + " …" : list.join("、");
+    const sep = lang === "en" ? ", " : "、";
+    const shown = list.length > 8 ? list.slice(0, 8).join(sep) + " …" : list.join(sep);
     if (shown) {
       setMessage(previewRabbits, "backup.confirm.rabbits", {names: shown});
       previewRabbits.hidden = false;
@@ -144,6 +145,11 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     previewConflict.hidden = plan.conflicts === 0;
     backupPreview.hidden = false;
     syncBackupButtons();
+  }
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    new MutationObserver(() => {
+      if (pendingRestore && !backupPreview.hidden) renderRestorePreview(pendingRestore.plan);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   }
   function backupFileName(onlyOwnerId) {
     const day = new Date().toISOString().slice(0, 10);
@@ -255,7 +261,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   }
   const print = h("div",{class:"portraits welcome-print"});
   const list = h("div", {class:"portraits"});
-  const close = h("button", {type:"button", class:"btn small", onclick:hide}, "編集に戻る");
+  const close = h("button", {type:"button", class:"btn small", onclick:()=>hide()}, "編集に戻る");
   const nameField = h("input",{class:"un-editor",maxlength:recipe.identity.name.maxLength,placeholder:"あとでつけても大丈夫",
     oninput:()=>rename(nameField.value)});
   const welcome = h("button",{type:"button",class:"btn main",disabled:true,onclick:()=>{
@@ -520,24 +526,31 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
             if(!id)return;
             move.disabled=true;
             try {
-              await pages("readwrite",store=>{
+              const moved = await pages("readwrite",(store,done)=>{
                 const request=store.getAll();
                 request.onsuccess=()=>{
                   const all=request.result;
+                  const sourceOwner=owner(page);
                   const current=all.find(r=>r.id===page.id);
-                  if(!current || owner(current)!==owner(page)) {store.transaction.abort();return;}
-                  const targetRabbitId=all
-                    .filter(r=>owner(r)===id)
+                  const targetExists=all.some(r=>owner(r)===id);
+                  if(!current || owner(current)!==sourceOwner || !targetExists) {store.transaction.abort();return;}
+                  const remainingInSource=all.filter(r=>r.id!==page.id && owner(r)===sourceOwner).length;
+                  const targetMembers=all.filter(r=>owner(r)===id);
+                  const targetRabbitId=targetMembers
                     .map(r=>r.rabbitId)
-                    .find(rid=>typeof rid==="string" && RABBIT_ID_RE.test(rid));
-                  const next={...current,albumId:id,refiled:true};
-                  if(targetRabbitId) next.rabbitId=targetRabbitId;
-                  else delete next.rabbitId;
-                  store.put(next);
+                    .find(rid=>typeof rid==="string" && RABBIT_ID_RE.test(rid)) ?? newRabbitId();
+                  for(const member of targetMembers) {
+                    if(member.id===page.id) continue;
+                    if(typeof member.rabbitId!=="string" || !RABBIT_ID_RE.test(member.rabbitId))
+                      store.put({...member,rabbitId:targetRabbitId});
+                  }
+                  const next={...current,albumId:id,refiled:true,rabbitId:targetRabbitId};
+                  const putReq=store.put(next);
+                  putReq.onsuccess=()=>done({remainingInSource});
                 };
                 return request;
               });
-              if(recipe.albumId===owner(page) && groups.get(owner(page)).length===1) {
+              if(recipe.albumId===owner(page) && moved?.remainingInSource===0) {
                 recipe.albumId=id;
                 onAlbumChange();
               }

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeFromFile, JSON_LIMIT } from "./avatar-file.js";
+import { encodeAvatar, makeAvatar, plainMarks } from "./avatar-data.js";
 
 const code = "U1.abc-DEF_123";
 const bytes = text => new TextEncoder().encode(text);
@@ -55,6 +56,26 @@ test("a broken or oversized glTF is refused before it is parsed", async () => {
 
 test("the code is read from a package's UsagiAvatar.txt", async () => {
   assert.equal(await codeFromFile(await packageWith(`Hana\n\nAvatar data:\n${code}\n\nterms\n`)), code);
+});
+
+test("rabbit name resembling a share code does not shadow the real Avatar data code", async () => {
+  const realCode = await encodeAvatar(makeAvatar({
+    schema: 10,
+    generator: "hare-study-1",
+    bases: [{ id: "holland-lop", version: 1, weight: 1 }],
+    coat: "summer",
+    earWidthPercent: 100,
+    earShape: "rounded",
+    eyeSizePercent: 100,
+    muzzleLengthPercent: 100,
+    cheekWidthPercent: 100,
+    dewlapPercent: 0,
+    palette: { summer: null, winter: null },
+    generation: null,
+    pattern: { version: 3, enabled: false, seed: null, marks: plainMarks(3) },
+  }, { name: "U1.A" }, 20800));
+  assert.equal(await codeFromFile(await packageWith(`U1.A\n\nAvatar data (open this in the maker):\n${realCode}\n\nterms\n`)), realCode);
+  assert.equal(await codeFromFile(await packageWith(`U1.A\n\n${realCode}\n\nterms\n`)), realCode);
 });
 
 test("a package without the file or without a code in it is refused", async () => {
