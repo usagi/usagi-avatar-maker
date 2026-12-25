@@ -119,8 +119,9 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32) -> S
             )
         } else if i == 18 && tip.distance_squared(base) > 1e-12 {
             let (pelvis_base, pelvis_tip) = (matrices[0].transform_point3(bones[0].1), matrices[0].transform_point3(bones[0].2));
-            let sacrum_y = pelvis_base.y + (pelvis_tip.y - pelvis_base.y) * 0.28;
-            let sacrum_x = pelvis_base.x - 0.11;
+            let pelvis_len = (pelvis_tip.y - pelvis_base.y).max(0.1);
+            let sacrum_y = pelvis_base.y + (pelvis_len * 0.16).max(0.065);
+            let sacrum_x = pelvis_base.x - (pelvis_len * 0.65).clamp(0.32, 0.44);
             Vec3::new(sacrum_x.min(at.x) - at.x, sacrum_y.max(at.y) - at.y, 0.)
         } else {
             Vec3::ZERO
@@ -149,9 +150,14 @@ fn stand_apart(bones: &[(usize, Vec3, Vec3)], names: &[String], apart: f32) -> S
         let base = neck.lerp(shoulder, 0.35) - Vec3::Y * 0.03;
         out.push((format!("Shoulder.{side}"), 2, base, shoulder));
     }
+    for (side, foot) in [("L", 8), ("R", 14)] {
+        let (heel, toe) = posed(foot);
+        let forward = (toe - heel).normalize_or(Vec3::X);
+        out.push((format!("Toes.{side}"), foot as i32 + 1, toe, toe + forward * 0.08));
+    }
     let mut human: Vec<(String, String)> = ["Hips", "Spine", "Chest", "Neck", "Head"].iter().map(|b| (b.to_string(), b.to_string())).collect();
     for (side, long) in [("L", "Left"), ("R", "Right")] {
-        for (h, b) in [("UpperLeg", "Thigh"), ("LowerLeg", "Shin"), ("Foot", "Foot"), ("Shoulder", "Shoulder"), ("UpperArm", "UpperArm"), ("LowerArm", "Forearm"), ("Hand", "Hand")] {
+        for (h, b) in [("UpperLeg", "Thigh"), ("LowerLeg", "Shin"), ("Foot", "Foot"), ("Toes", "Toes"), ("Shoulder", "Shoulder"), ("UpperArm", "UpperArm"), ("LowerArm", "Forearm"), ("Hand", "Hand")] {
             human.push((format!("{long}{h}"), format!("{b}.{side}")));
         }
     }
@@ -186,11 +192,13 @@ mod tests {
         // Left is the animal's left: negative z.
         assert!(bone("Hand.L").2.z < bone("Shoulder.L").2.z && bone("Shoulder.L").2.z < 0.);
         assert!(bone("UpperArm.L").2.y < bone("Neck").2.y, "shoulders must sit below the neck base");
+        assert!(bone("Tail").2.x < bone("Hips").2.x - 0.30, "tail must sit behind the pelvis surface");
         assert!(bone("Tail").2.y > bone("Thigh.L").2.y, "tail must sit on the sacrum above the hip joints");
+        assert!(bone("Toes.L").2.x > bone("Foot.L").2.x + 0.15 && bone("Toes.R").2.x > bone("Foot.R").2.x + 0.15, "toes must sit forward of ankles");
         // Feet under the pelvis, head above the chest, every human bone present, parents resolvable.
         assert!(bone("Foot.L").2.y < bone("Shin.L").2.y && bone("Head").2.y > bone("Chest").3.y - 1e-4);
         for (_, name) in &stance.human { bone(name); }
-        assert_eq!(stance.human.len(), 19);
+        assert_eq!(stance.human.len(), 21);
         for (i, b) in stance.bones.iter().enumerate() { assert!(b.1 < stance.bones.len() as i32 && b.1 != i as i32); }
         // Turned back, every bone lies as it did on the crouching rabbit, and each joint is where
         // it was, measured from the pelvis: the turns are passed down from parent to child.

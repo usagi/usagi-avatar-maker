@@ -542,6 +542,8 @@ mod tests {
         for part in [
             r#""name":"t\"est""#,
             r#""leftUpperArm":{"node":"#,
+            r#""leftToes":{"node":"#,
+            r#""rightToes":{"node":"#,
             r#""blink":{"morphTargetBinds""#,
             r#""blinkLeft":{"morphTargetBinds""#,
             r#""blinkRight":{"morphTargetBinds""#,
@@ -560,8 +562,8 @@ mod tests {
             r#""VRMC_springBone""#,
             r#""shadeColorFactor":[0.34,0.34,0.34]"#,
             r#""shadingShiftFactor":-0.15"#,
-            r#""relaxed":{"morphTargetBinds":[{"node":40,"index":2,"weight":1}]"#,
-            r#""happy":{"morphTargetBinds":[{"node":40,"index":2,"weight":1},{"node":40,"index":1,"weight":0.45},{"node":40,"index":0,"weight":0.35}]"#,
+            r#""relaxed":{"morphTargetBinds":[{"node":42,"index":2,"weight":1}]"#,
+            r#""happy":{"morphTargetBinds":[{"node":42,"index":2,"weight":1},{"node":42,"index":1,"weight":0.45},{"node":42,"index":0,"weight":0.35}]"#,
             r#""licenseUrl":"https://vrm.dev/licenses/1.0/""#,
             r#""otherLicenseUrl":"https://example.com/t.txt""#,
         ] {
