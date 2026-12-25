@@ -266,7 +266,7 @@ pub(crate) fn bundle(model: &ExportModel, textures: &Textures, rabbit: &Rabbit,
         }
         if fleece {
             // Increment when the generated ribbon mesh changes without a rig format change.
-            add(&guid(identity, "fleece"), &format!("{rig_folder}/UAMFleece.txt"), Some(b"2"));
+            add(&guid(identity, "fleece"), &format!("{rig_folder}/UAMFleece.txt"), Some(b"3"));
         }
         add(&guid(identity, "rig"), &format!("{rig_folder}/Rabbit.usagirig.bytes"), Some(&rig(model, textures, rabbit.name)));
         for (file, image) in [("Coat.png", &textures.coat), ("FurLength.png", &textures.length), ("FurLay.png", &textures.lay), ("Parts.png", &textures.parts)] {
@@ -290,7 +290,7 @@ fn entry(tar: &mut Vec<u8>, name: &str, data: &[u8]) {
     header[124..136].copy_from_slice(format!("{:011o}\0", data.len()).as_bytes());
     // Unity can skip changed scripts when the extracted file keeps the same
     // modification time. Advance this UTC revision when bundled assets change.
-    const ASSET_REVISION: u64 = 1_798_091_000; // 2026-12-25 00:00 UTC
+    const ASSET_REVISION: u64 = 1_798_165_000; // 2026-12-25 11:00 JST
     header[136..148].copy_from_slice(format!("{ASSET_REVISION:011o}\0").as_bytes());
     header[148..156].copy_from_slice(b"        ");
     header[156] = b'0';

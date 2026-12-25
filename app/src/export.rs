@@ -1628,7 +1628,7 @@ mod tests {
         assert_eq!(before_hare, positions(&hare));
 
         let mut angora = ExportModel::build_standing(&crate::head_export::preset("angora"), 16_000);
-        let (thigh_y, shoulder_y, tail_base, tail_tip) = {
+        let (thigh_y, shoulder_y, tail_base, _tail_tip) = {
             let stance = angora.stance.as_ref().unwrap();
             let find_b = |n: &str| stance.bones.iter().find(|b| b.0 == n).unwrap();
             (find_b("Thigh.L").2.y, find_b("UpperArm.L").2.y, find_b("Tail").2, find_b("Tail").3)

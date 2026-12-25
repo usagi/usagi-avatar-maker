@@ -117,6 +117,10 @@ public static class UAMCoatBuilder {
   var arms=bones.Select(b=>b.name.StartsWith("Forearm")||b.name.StartsWith("UpperArm")?1f:0f).ToArray();
   var sleeve=weights.Select(w=>arms[w.boneIndex0]*w.weight0+arms[w.boneIndex1]*w.weight1
     +arms[w.boneIndex2]*w.weight2+arms[w.boneIndex3]*w.weight3).ToArray();
+  var legMask=humanoid?bones.Select(b=>b.name.StartsWith("Thigh")||b.name.StartsWith("Shin")?1f:0f).ToArray():null;
+  var legW=humanoid?weights.Select(w=>legMask[w.boneIndex0]*w.weight0+legMask[w.boneIndex1]*w.weight1+legMask[w.boneIndex2]*w.weight2+legMask[w.boneIndex3]*w.weight3).ToArray():null;
+  var headMask=humanoid?bones.Select(b=>b.name=="Head"?1f:0f).ToArray():null;
+  var headW=humanoid?weights.Select(w=>headMask[w.boneIndex0]*w.weight0+headMask[w.boneIndex1]*w.weight1+headMask[w.boneIndex2]*w.weight2+headMask[w.boneIndex3]*w.weight3).ToArray():null;
   var tri=src.GetTriangles(0);
   var bodyCands=humanoid?new List<Ribbon>():null;
   var downCands=humanoid?new List<Ribbon>():null;
@@ -168,6 +172,9 @@ public static class UAMCoatBuilder {
      var blend=new Root{a=a,b=b,c=c,x=x,y=y,z=z};
      var skinWeight=blend.Blend(weights);
      var n=(normals[a]*x+normals[b]*y+normals[c]*z).normalized;
+     float thighHere=(humanoid&&!down)?(legW[a]*x+legW[b]*y+legW[c]*z):0f;
+     float headHere=(humanoid&&!down)?(headW[a]*x+headW[b]*y+headW[c]*z):0f;
+     if(humanoid && !down && thighHere>.15f && Mathf.Abs(anchor.x)<.22f*unit && n.x*Mathf.Sign(anchor.x)<-.10f)continue;
      var t=(Vector3)tangents[root];var bit=Vector3.Cross(n,t)*tangents[root].w;
      var tex=lay.GetPixelBilinear(st.x,st.y);
      float u=2*tex.r-1,v=2*tex.g-1;
@@ -183,6 +190,18 @@ public static class UAMCoatBuilder {
      float flow=humanoid?1f:Mathf.SmoothStep(0,1,Mathf.Clamp01((n.y+underside)/.6f));
      size=(size+unit*(.005f+.017f*join)*wool)*(.32f+.68f*flow);
      axis=(axis+n*.09f+fall*drape+sweep*sweepScale).normalized;
+     if(humanoid && !down){
+      if(thighHere>.05f){
+       float th=Mathf.Clamp01(thighHere);
+       size*=Mathf.Lerp(1f,.72f,th);
+       axis=(axis+fall*(.48f*th)).normalized;
+      }
+      if(headHere>.06f){
+       float hd=Mathf.Clamp01(headHere*2.5f);
+       size*=Mathf.Lerp(1f,.45f,hd);
+       if(axis.y>-.12f)axis=new Vector3(axis.x,Mathf.Lerp(axis.y,-.18f,hd),axis.z).normalized;
+      }
+     }
      float phase=Rand()*90;
      // Fade into the short pile instead of stopping at a hard length threshold.
      float margin=Mathf.SmoothStep(0,1,Mathf.Clamp01((l-threshold)/.3f));
@@ -201,6 +220,7 @@ public static class UAMCoatBuilder {
      var shaft=(axis*spread+n*.10f+lean)*size*(1.04f+.14f*join);
      var bend=(fall*.28f+sweep*(humanoid?.08f:.15f))*size;
      if(anchor.y+shaft.y+bend.y<minTipY*unit)continue;
+     if(humanoid && !down && thighHere>.20f && Mathf.Abs(anchor.x)>.03f*unit && Mathf.Sign(anchor.x)*(anchor.x+shaft.x+bend.x)<.02f*unit)continue;
      var rb=new Ribbon{blend=blend,skinWeight=skinWeight,anchor=anchor,shaft=shaft,bend=bend,normal=n,st=st,phase=phase,width=width};
      if(humanoid)target.Add(rb);
      else EmitRibbon(rb);
