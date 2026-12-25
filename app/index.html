@@ -133,7 +133,7 @@ const canvases=[...document.querySelectorAll(dev?'article canvas':'article secti
 const welcome=document.querySelector(".welcome"),hello=document.querySelector("#hello");
 if(dev)welcome.remove();
 else canvases[0].setAttribute("aria-busy","true");
-let viewFailed=false;
+let viewFailed=false, atelierRef=null;
 // Say what happened on the stage itself, where the person is looking. Designs do not need
 // the renderer, so saving, sharing and meeting stay within reach.
 function viewStopped(message,reload){
@@ -151,6 +151,7 @@ function viewStopped(message,reload){
  }
  canvases[0].parentElement.append(status);
  for(const tab of document.querySelectorAll("#tabOut,#tabIn"))tab.inert=false;
+ atelierRef?.viewFailed?.();
 }
 function deviceLost(error){
  if(viewFailed)return;
@@ -553,11 +554,11 @@ try{
  }
  // The atelier: the sheet beside the rabbit, and the ways of looking at it on the rabbit.
  let atelier=null;
- const transfer=mountTransfer({onIdentity:()=>atelier?.saveIdentity(),followCamera:fn=>{coatCamera=fn;if(fn)draw()},onEnter:(mode,adopted)=>{if(mode==="make")atelier?.sync(adopted);else atelier?.leaveStudio()},copyLink:recipe.copyLink,saveDesign:recipe.saveFile,page:document.body,stage:canvases[0].parentElement,sheet:document.querySelector("#transfer"),
+ const transfer=mountTransfer({onIdentity:()=>atelier?.saveIdentity(),followCamera:fn=>{coatCamera=fn;if(fn)draw()},onEnter:(mode,adopted)=>{if(mode==="make")atelier?.sync(adopted);else atelier?.leaveStudio()},openStudio:()=>{transfer.enter("make");atelier?.openStudio()},openBackup:()=>{transfer.enter("make");atelier?.openAlbumBackup()},copyLink:recipe.copyLink,saveDesign:recipe.saveFile,page:document.body,stage:canvases[0].parentElement,sheet:document.querySelector("#transfer"),
    tabs:{make:document.querySelector("#tabMake"),out:document.querySelector("#tabOut"),in:document.querySelector("#tabIn")},
    identity:recipe.identity,coat:()=>recipe.currentAvatar().recipe.coat,exportState:()=>views[0].export_state(),exporter,
    currentCode:recipe.currentCode,terms:usageTerms,hasView:()=>!viewFailed,stageImage,vrmThumbnail,tryOn:recipe.tryOn,showTerms});
- atelier=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,
+ atelier=atelierRef=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,hasView:()=>!viewFailed,
    look:{borrowCamera,
      specimenCoat(design){views[0].set_coat_choice(readRecipe(design).choice);draw()},
      earPortrait:()=>orbit(0.8,0.05,2.6,4),
@@ -569,6 +570,7 @@ try{
      rear:()=>orbit(-Math.PI/2,0.05,4.75),top:()=>orbit(0,Math.PI/2-0.001,4.75),
      tail:()=>orbit(-1.10,0.06,1.72,2),whole:()=>document.querySelector("#whole").click(),face:()=>orbit(0.80,0.05,1.83,4),ears:()=>document.querySelector("#ears").click(),feet:()=>document.querySelector("#sole").click()},
    handOver:()=>transfer.enter("out")});
+ if(viewFailed)atelier.viewFailed();
  recipe.receiveLinks(dev?undefined:transfer.meetLink);
  // The rabbit breathes: its nose keeps moving unless the prototype controls are in charge.
  if(!dev)sniff.checked=true;
@@ -614,6 +616,7 @@ try{
    welcome.querySelector(".field-note").textContent=active>1?"写真は見本の一羽。耳や顔つきの変化を見てみよう。":notes[sample.id]??"";
  }
  if(!dev)recipe.subscribe(()=>{
+   transfer.markEdited?.();
    if(welcome.isConnected)plate(proportions(recipe.currentRecipe()));
  });
  async function prepareDevice(canvas){

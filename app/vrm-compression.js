@@ -225,7 +225,9 @@ export async function compressVrm(glbInput) {
   const totalLen = view.getUint32(8, true);
   if (totalLen > bytes.length) throw new Error("Truncated GLB container");
 
+  const MAX_GLB_JSON_BYTES = 8 << 20;
   const jsonLen = view.getUint32(12, true);
+  if (jsonLen > MAX_GLB_JSON_BYTES) throw new Error("GLB JSON chunk exceeds size limit");
   if (view.getUint32(16, true) !== 0x4e4f534a || 20 + jsonLen + 8 > totalLen) {
     throw new Error("Invalid GLB JSON chunk");
   }

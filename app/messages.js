@@ -31,6 +31,10 @@ export const MESSAGES = {
     ja: "その瞬間の画像を1枚保存します（設計図は含みません）。",
     en: "Saves a single image of the current pose (no design data).",
   },
+  "save.photo.open": {
+    ja: "撮影スタジオを開く",
+    en: "Open Photo Studio",
+  },
   "save.backup.label": {
     ja: "アルバムのバックアップ",
     en: "Album backup",
@@ -38,6 +42,14 @@ export const MESSAGES = {
   "save.backup.summary": {
     ja: "このブラウザーの写真と履歴を別端末へ移す個人用ファイルです。",
     en: "Personal file to move this browser's photos and history to another device.",
+  },
+  "save.backup.open": {
+    ja: "アルバムのバックアップを開く",
+    en: "Open album backup",
+  },
+  "backup.unnamed": {
+    ja: "名前のない一羽",
+    en: "Unnamed rabbit",
   },
   "backup.scope.note": {
     ja: "写真と履歴はこのブラウザーだけに保存されます。候補と編集中の一羽は別保存です。",
@@ -79,6 +91,18 @@ export const MESSAGES = {
     ja: "%{name} を含む %{photos}枚を追加しました。",
     en: "Added %{photos} photos including %{name}.",
   },
+  "backup.done.restore.one": {
+    ja: "%{name} の写真 1枚を追加しました。",
+    en: "Added 1 photo for %{name}.",
+  },
+  "backup.done.restore.unnamed": {
+    ja: "名前のない一羽を含む %{photos}枚を追加しました。",
+    en: "Added %{photos} photos including an unnamed rabbit.",
+  },
+  "backup.done.restore.oneUnnamed": {
+    ja: "名前のない一羽の写真 1枚を追加しました。",
+    en: "Added 1 photo for an unnamed rabbit.",
+  },
   "backup.panel.title": {
     ja: "バックアップと復元（個人用ZIP）",
     en: "Backup and restore (personal ZIP)",
@@ -116,12 +140,28 @@ export const MESSAGES = {
     en: "Restore cancelled. Your album was not changed.",
   },
   "backup.done.export": {
-    ja: "%{rabbits}羽・%{photos}枚のバックアップを保存しました。",
-    en: "Saved backup for %{rabbits} rabbits and %{photos} photos.",
+    ja: "%{rabbits}羽・%{photos}枚のバックアップのダウンロードを開始しました。",
+    en: "Started download of backup for %{rabbits} rabbits and %{photos} photos.",
+  },
+  "backup.done.export.one": {
+    ja: "1羽・1枚のバックアップのダウンロードを開始しました。",
+    en: "Started download of backup for 1 rabbit and 1 photo.",
+  },
+  "backup.done.export.oneRabbit": {
+    ja: "1羽・%{photos}枚のバックアップのダウンロードを開始しました。",
+    en: "Started download of backup for 1 rabbit and %{photos} photos.",
+  },
+  "backup.done.export.skipped": {
+    ja: "%{rabbits}羽・%{photos}枚のバックアップのダウンロードを開始しました（読めない／未対応の記録 %{skipped}件は除外、元のデータは残っています）。",
+    en: "Started download of backup for %{rabbits} rabbit(s) and %{photos} photo(s) (%{skipped} unreadable or unsupported record(s) skipped; original data kept).",
   },
   "backup.done.none": {
     ja: "追加できる新しい写真はありませんでした（重複 %{skipped}件）。",
     en: "No new photos to add (%{skipped} duplicates).",
+  },
+  "backup.done.none.one": {
+    ja: "追加できる新しい写真はありませんでした（重複 1件）。",
+    en: "No new photos to add (1 duplicate).",
   },
   "backup.confirm.button": {
     ja: "この内容で復元する",
@@ -162,6 +202,22 @@ export const MESSAGES = {
   "backup.error.failed": {
     ja: "バックアップを処理できませんでした。%{reason}",
     en: "Could not process backup. %{reason}",
+  },
+  "backup.error.exportFailed": {
+    ja: "バックアップを作成できませんでした。%{reason}",
+    en: "Could not create backup. %{reason}",
+  },
+  "backup.error.tooMany": {
+    ja: "写真が上限（%{max}枚）を超えているため一度に書き出せません。「この子だけ書き出す」で分けて保存してください。",
+    en: "Cannot export more than %{max} photos at once. Use “Export selected rabbit” to back up one rabbit at a time.",
+  },
+  "backup.error.sizeLimit": {
+    ja: "合計サイズが上限を超えているため一度に書き出せません。「この子だけ書き出す」で分けて保存してください。",
+    en: "Total backup size exceeds the limit. Use “Export selected rabbit” to back up one rabbit at a time.",
+  },
+  "backup.error.allSkipped": {
+    ja: "この版で書き出せる写真がありませんでした（読めない／未対応の記録 %{skipped}件は残っています）。",
+    en: "No photos could be exported in this version (%{skipped} unreadable or unsupported record(s) were left untouched).",
   },
 };
 
@@ -247,6 +303,31 @@ export function albumCountMessage(rabbits, photos) {
   if (rabbits === 1 && photos === 1) return { key: "backup.count.one", args: {} };
   if (rabbits === 1) return { key: "backup.count.oneRabbit", args: { photos } };
   return { key: "backup.count.many", args: { rabbits, photos } };
+}
+
+export function exportDoneMessage(rabbits, photos, skipped = 0) {
+  if (skipped > 0) return { key: "backup.done.export.skipped", args: { rabbits, photos, skipped } };
+  if (rabbits === 1 && photos === 1) return { key: "backup.done.export.one", args: {} };
+  if (rabbits === 1) return { key: "backup.done.export.oneRabbit", args: { photos } };
+  return { key: "backup.done.export", args: { rabbits, photos } };
+}
+
+export function restoreDoneMessage(name, photos) {
+  const hasName = typeof name === "string" && name.length > 0;
+  if (photos === 1) {
+    return hasName
+      ? { key: "backup.done.restore.one", args: { name } }
+      : { key: "backup.done.restore.oneUnnamed", args: {} };
+  }
+  return hasName
+    ? { key: "backup.done.restore", args: { name, photos } }
+    : { key: "backup.done.restore.unnamed", args: { photos } };
+}
+
+export function restoreNoneMessage(skipped) {
+  return skipped === 1
+    ? { key: "backup.done.none.one", args: {} }
+    : { key: "backup.done.none", args: { skipped } };
 }
 
 export function setMessage(node, key, args = {}) {

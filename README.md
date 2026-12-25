@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 | ![しぐさを止めて撮影できるフォトスタジオ](docs/media/ja-03-studio.webp) | ![UnityとVRM 1.0の書き出し画面](docs/media/ja-04-export.webp) |
 
 - **一羽を作って、また会う**: 9種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影できます。
-- **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（写真原本と履歴をまとめて移行）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
+- **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（アルバム用写真 380×236 WebP と履歴をまとめて移行／撮影スタジオの高解像度 PNG は別保管）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
 
 ### Unity / VRM 1.0 で使う
 
@@ -132,7 +132,7 @@ The studio opens in Japanese for Japanese browsers and English otherwise. Use th
 | ![Photo studio capturing ear wash motion](docs/media/en-03-studio.webp) | ![Unity and VRM 1.0 export modal](docs/media/en-04-export.webp) |
 
 - **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits.
-- **Local-first storage**: Albums and saved looks live locally in your browser. Use **album ZIP backup & restore** to move your full photo history and rabbits across browsers/devices, or export a single-rabbit design file via Share. Shared links include the design, name, and any creator/contact info you enter.
+- **Local-first storage**: Albums and saved looks live locally in your browser. Use **album ZIP backup & restore** to move your album portraits (380×236 WebP) and history across browsers/devices (high-res Photo Studio PNGs are saved separately), or export a single-rabbit design file via Share. Shared links include the design, name, and any creator/contact info you enter.
 
 ### Unity & VRM 1.0 Export
 

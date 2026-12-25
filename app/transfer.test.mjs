@@ -121,7 +121,8 @@ test("Fleece travels with opted-in Unity writes only", async () => {
 
 test("each Unity guide starts with the prefab that matches the chosen rig", () => {
   assert.match(KINDS[0].next[2], /RabbitRig/);
-  assert.match(KINDS[1].next[2], /HumanoidRig/);
+  assert.match(KINDS[1].next[2], /HumanoidRig \/ VRChat\.prefab/);
+  assert.match(KINDS[1].next[2], /HumanoidRig \/ Rabbit\.prefab/);
   assert.match(KINDS[1].next[3], /Sit.*Foot IK.*RabbitRig/);
   assert.deepEqual(KINDS.map(k=>k.beta), [false,false,false]);
 });

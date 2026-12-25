@@ -8,12 +8,15 @@ import {
   validateCatalog,
   formatMessage,
   albumCountMessage,
+  exportDoneMessage,
+  restoreDoneMessage,
+  restoreNoneMessage,
 } from "./messages.js";
 
 test("MESSAGES catalog is valid in both locales and all call-site keys exist", () => {
   const appDir = import.meta.dirname;
   const callSiteKeys = [];
-  for (const file of ["index.html", "album.js"]) {
+  for (const file of ["index.html", "album.js", "transfer.js"]) {
     const src = readFileSync(join(appDir, file), "utf8");
     for (const m of src.matchAll(/data-i18n-key="([^"]+)"/g)) callSiteKeys.push(m[1]);
     for (const m of src.matchAll(/setMessage\([^,]+,\s*"([^"]+)"/g)) callSiteKeys.push(m[1]);
@@ -77,4 +80,30 @@ test("formatMessage avoids placeholder re-expansion and preserves emoji, parens,
   assert.throws(() => formatMessage("en", "backup.done.restore", { name: "ok" }), /Missing arg/);
   assert.throws(() => formatMessage("en", "backup.done.restore", { name: "ok", photos: 1, extra: 2 }), /Unexpected arg/);
   assert.throws(() => formatMessage("en", "missing.key"), /Unknown message key/);
+});
+
+test("exportDoneMessage, restoreDoneMessage, and restoreNoneMessage handle singular, plural, skipped, and unnamed", () => {
+  const e1 = exportDoneMessage(1, 1);
+  assert.equal(formatMessage("en", e1.key, e1.args), "Started download of backup for 1 rabbit and 1 photo.");
+  const e2 = exportDoneMessage(1, 3);
+  assert.equal(formatMessage("en", e2.key, e2.args), "Started download of backup for 1 rabbit and 3 photos.");
+  const e3 = exportDoneMessage(2, 5);
+  assert.equal(formatMessage("en", e3.key, e3.args), "Started download of backup for 2 rabbits and 5 photos.");
+  const e4 = exportDoneMessage(1, 2, 3);
+  assert.match(formatMessage("ja", e4.key, e4.args), /除外.*3件|3件は除外/);
+  assert.match(formatMessage("en", e4.key, e4.args), /3 unreadable or unsupported/);
+
+  const r1 = restoreDoneMessage("Moko", 1);
+  assert.equal(formatMessage("en", r1.key, r1.args), "Added 1 photo for Moko.");
+  const r2 = restoreDoneMessage("", 1);
+  assert.equal(formatMessage("en", r2.key, r2.args), "Added 1 photo for an unnamed rabbit.");
+  const r3 = restoreDoneMessage("", 3);
+  assert.equal(formatMessage("en", r3.key, r3.args), "Added 3 photos including an unnamed rabbit.");
+  const r4 = restoreDoneMessage("Moko", 3);
+  assert.equal(formatMessage("en", r4.key, r4.args), "Added 3 photos including Moko.");
+
+  const n1 = restoreNoneMessage(1);
+  assert.equal(formatMessage("en", n1.key, n1.args), "No new photos to add (1 duplicate).");
+  const n2 = restoreNoneMessage(4);
+  assert.equal(formatMessage("en", n2.key, n2.args), "No new photos to add (4 duplicates).");
 });

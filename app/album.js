@@ -8,7 +8,14 @@
 // Keep these together in IndexedDB, separate from autosave and comparison slots.
 // Open only on demand. A write is successful only after transaction commit.
 import { readAvatar } from "./avatar-data.js";
-import { setMessage, albumCountMessage } from "./messages.js";
+import { setMessage, formatMessage, albumCountMessage, exportDoneMessage, restoreDoneMessage, restoreNoneMessage } from "./messages.js";
+
+const RABBIT_ID_RE = /^r-[0-9a-f]{24}$/;
+function newRabbitId() {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return "r-" + [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+}
 
 async function openAlbumDb() {
   return new Promise((resolve, reject) => {
@@ -24,8 +31,9 @@ async function pages(mode, run) {
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction("pages", mode);
-      const request = run(transaction.objectStore("pages"));
-      transaction.oncomplete = () => resolve(request.result);
+      let resolvedValue, hasResolved = false;
+      const request = run(transaction.objectStore("pages"), value => { resolvedValue = value; hasResolved = true; });
+      transaction.oncomplete = () => resolve(hasResolved ? resolvedValue : request?.result);
       transaction.onabort = () => reject(transaction.error);
     });
   } finally { db.close(); }
@@ -38,7 +46,7 @@ const searchKey=value=>value.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/
 const owner = page => page.albumId ?? page.id;
 const title = page => page.avatar.name || "名前のない一羽";
 
-export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, rename, onAlbumChange, showViewing}) {
+export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, rename, onAlbumChange, showViewing, hasView = () => true}) {
   let selected=null, reading=null, shelfScroll=0;
   let offset=0, firstPick=null, returnTo=null;
   const search=h("input",{type:"search",class:"un-editor","aria-label":"名前で探す",placeholder:"今の名前・前の名前・番号で探す"});
@@ -105,15 +113,17 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     importInput.value = "";
     syncBackupButtons();
   }
-  function showBackupError(error) {
+  function showBackupError(error, context = "restore") {
     const code = error?.code;
     if (error?.name === "QuotaExceededError") showBackupMessage("backup.error.quota", {}, true);
+    else if (code === "TOO_MANY_PHOTOS") showBackupMessage("backup.error.tooMany", {max: error.max ?? 500}, true);
+    else if (code === "SIZE_LIMIT_EXCEEDED") showBackupMessage("backup.error.sizeLimit", {}, true);
     else if (code === "UNSUPPORTED_VERSION") showBackupMessage("backup.error.version", {version: String(error.version ?? "?")}, true);
     else if (code === "UNSUPPORTED_METHOD") showBackupMessage("backup.error.method", {}, true);
     else if (code === "INVALID_PATH") showBackupMessage("backup.error.path", {}, true);
-    else if (code === "CONFLICT") showBackupMessage("backup.error.conflict", {conflicts: error.conflicts ?? 1}, true);
-    else if (code === "CORRUPT_BACKUP") showBackupMessage("backup.error.corrupt", {}, true);
-    else showBackupMessage("backup.error.failed", {reason: error?.message || "—"}, true);
+    else if (code === "CONFLICT" && context === "restore") showBackupMessage("backup.error.conflict", {conflicts: error.conflicts ?? 1}, true);
+    else if (code === "CORRUPT_BACKUP" && context === "restore") showBackupMessage("backup.error.corrupt", {}, true);
+    else showBackupMessage(context === "export" ? "backup.error.exportFailed" : "backup.error.failed", {reason: error?.message || "—"}, true);
   }
   function renderRestorePreview(plan) {
     setMessage(previewSummary, "backup.confirm.summary", {
@@ -121,7 +131,9 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       skipped: plan.duplicates,
       conflicts: plan.conflicts,
     });
-    const list = plan.rabbitNames.length ? plan.rabbitNames : plan.allRabbitNames;
+    const lang = document.documentElement.lang === "en" ? "en" : "ja";
+    const unnamed = formatMessage(lang, "backup.unnamed");
+    const list = (plan.rabbitNames.length ? plan.rabbitNames : plan.allRabbitNames).map(n => n || unnamed);
     const shown = list.length > 8 ? list.slice(0, 8).join("、") + " …" : list.join("、");
     if (shown) {
       setMessage(previewRabbits, "backup.confirm.rabbits", {names: shown});
@@ -147,9 +159,10 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     try {
       const mod = await loadBackup();
       const records = await pages("readonly", store => store.getAll());
-      const { bytes, manifest } = mod.buildAlbumBackup(records, { onlyOwnerId });
+      const { bytes, manifest, skipped } = mod.buildAlbumBackup(records, { onlyOwnerId });
       if (!manifest.count) {
-        showBackupMessage("backup.error.empty", {}, true);
+        if (skipped > 0) showBackupMessage("backup.error.allSkipped", { skipped }, true);
+        else showBackupMessage("backup.error.empty", {}, true);
         return;
       }
       const blob = new Blob([bytes], { type: "application/zip" });
@@ -161,9 +174,10 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      showBackupMessage("backup.done.export", { rabbits: manifest.rabbitCount, photos: manifest.count });
+      const msg = exportDoneMessage(manifest.rabbitCount, manifest.count, skipped);
+      showBackupMessage(msg.key, msg.args, skipped > 0);
     } catch (error) {
-      showBackupError(error);
+      showBackupError(error, "export");
     } finally {
       backupBusy = false;
       syncBackupButtons();
@@ -207,9 +221,11 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       const outcome = await mod.commitAlbumRestore(openAlbumDb, parsed, plan.existingFingerprint);
       clearBackupPreview();
       if (outcome.added > 0) {
-        showBackupMessage("backup.done.restore", { name: outcome.firstName, photos: outcome.added });
+        const msg = restoreDoneMessage(outcome.firstName, outcome.added);
+        showBackupMessage(msg.key, msg.args);
       } else {
-        showBackupMessage("backup.done.none", { skipped: outcome.duplicates });
+        const msg = restoreNoneMessage(outcome.duplicates);
+        showBackupMessage(msg.key, msg.args);
       }
       if (!panel.hidden) await refresh("");
     } catch (error) {
@@ -334,32 +350,41 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       compareTime(sequence[0],sequence[1],false,true);
     });
     viewer.replaceChildren(h("header",{},caption,closePhoto),frames,
-      h("footer",{},...(paired?[compare]:[prev,next])));
+      h("footer",{},...(paired?(hasView()?[compare]:[]):[prev,next])));
     showFrame(index);
     viewer.showModal();
   }
-  function hide() {
+  function syncViewAvailability() {
+    const ok = hasView();
+    save.disabled = separate.disabled = pose.disabled = welcome.disabled = !ok;
+    save.hidden = !ok;
+    separate.hidden = !ok || !recipe.albumId;
+  }
+  function hide(preserveState = false) {
     if(viewer.open)viewer.close();
     returnTo=null;
     search.oninput=order.onchange=null;
     firstPick=null;
-    clearBackupPreview();
-    backupStatus.hidden=true;
+    if (!preserveState) {
+      selected=null;
+      search.value="";
+      offset=0;
+      clearBackupPreview();
+      backupStatus.hidden=true;
+    }
     tools.hidden=tray.hidden=true;
     finishReading();
     revision++;
     panel.hidden = true;
     for(const node of [picker,story,print,list,paging,tray])node.replaceChildren();
-    library.focus();
+    if (!preserveState) library.focus();
   }
   function openPanel() {
     revision++;
     skipped.hidden=true;
-    selected=null;
-    search.value="";
-    offset=0;
-    separate.hidden=!recipe.albumId;
-    destination.textContent=recipe.albumId?"編集中の子に追加します。改名しても写真はつながります。":"新しい一羽として残します。";
+    const message = recipe.albumId?"編集中の子に追加します。改名しても写真はつながります。":"新しい一羽として残します。";
+    destination.textContent=message;
+    syncViewAvailability();
     panel.hidden = false;
     nameField.value = recipe.identity.name.value;
     panel.scrollTop = 0;
@@ -368,6 +393,13 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
   function show() {
     openPanel();
     refresh();
+  }
+  function openBackup() {
+    show();
+    backupPanel.open = true;
+    const summary = backupPanel.querySelector("summary");
+    summary?.focus({preventScroll:true});
+    backupPanel.scrollIntoView({block:"nearest"});
   }
   function failure(node, error) {
     node.textContent = error?.name === "QuotaExceededError" ? "写真を保存できません。容量を空けて再試行するか、「保存・共有」で設計図を保存してください。" :
@@ -459,7 +491,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
         const oldest=photos[0],latest=photos.at(-1);
         story.append(h("small",{},dateLabel(oldest.time),"　",h("span",{translate:"no"},title(oldest)
           +(title(latest)!==title(oldest)?" → "+title(latest):""))));
-        if(current||photos.length>1)story.append(h("button",{type:"button",class:"btn small",
+        if(hasView() && (current||photos.length>1))story.append(h("button",{type:"button",class:"btn small",
           onclick:()=>compareTime(oldest,latest,current)},(oldest.id===selected&&!oldest.refiled?"迎えた日":"最初の写真")+(current?"と今を見比べる":"と最新を見比べる")));
       }
       const sequence=photos??all.filter(page=>matches(owner(page)));
@@ -489,10 +521,19 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
             move.disabled=true;
             try {
               await pages("readwrite",store=>{
-                const request=store.get(page.id);
+                const request=store.getAll();
                 request.onsuccess=()=>{
-                  if(!request.result || owner(request.result)!==owner(page)) {store.transaction.abort();return;}
-                  store.put({...request.result,albumId:id,refiled:true});
+                  const all=request.result;
+                  const current=all.find(r=>r.id===page.id);
+                  if(!current || owner(current)!==owner(page)) {store.transaction.abort();return;}
+                  const targetRabbitId=all
+                    .filter(r=>owner(r)===id)
+                    .map(r=>r.rabbitId)
+                    .find(rid=>typeof rid==="string" && RABBIT_ID_RE.test(rid));
+                  const next={...current,albumId:id,refiled:true};
+                  if(targetRabbitId) next.rabbitId=targetRabbitId;
+                  else delete next.rabbitId;
+                  store.put(next);
                 };
                 return request;
               });
@@ -559,7 +600,26 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       if (studio) look.photo.pause();
       const picture = (await look.stageImage()).toDataURL("image/webp", 0.92);
       const time = Date.now();
-      const id = await pages("readwrite", store=>store.add({avatar, picture, time, albumId}));
+      const id = await pages("readwrite", (store, done) => {
+        if (albumId == null) {
+          const req = store.add({avatar, picture, time, albumId: null, rabbitId: newRabbitId()});
+          req.onsuccess = () => done(req.result);
+          return req;
+        }
+        const readReq = store.getAll();
+        readReq.onsuccess = () => {
+          const existingRabbitId = readReq.result
+            .filter(r => owner(r) === albumId)
+            .map(r => r.rabbitId)
+            .find(rid => typeof rid === "string" && RABBIT_ID_RE.test(rid));
+          const record = existingRabbitId
+            ? {avatar, picture, time, albumId, rabbitId: existingRabbitId}
+            : {avatar, picture, time, albumId};
+          const addReq = store.add(record);
+          addReq.onsuccess = () => done(addReq.result);
+        };
+        return readReq;
+      });
       if(recipe.identityRevision===identity && recipe.albumId===previous && !albumId) {
         recipe.albumId=id;
         onAlbumChange();
@@ -574,7 +634,7 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
       if (studio) result.textContent = message;
       if (!panel.hidden) await refresh(message,!studio && ticket===revision ? id : undefined);
     } catch (error) { failure(node,error); }
-    finally { separate.disabled = save.disabled = pose.disabled = welcome.disabled = nameField.disabled = false; }
+    finally { nameField.disabled = false; syncViewAvailability(); }
   }
   function card({avatar, picture, time, id, albumId}, first) {
     const name = avatar.name || "名前のない一羽";
@@ -609,5 +669,5 @@ export function mountAlbum({h, recipe, look, onVisit, onCompare, describe, renam
     } catch { tile.append(h("small",{},"この版では開けません"),remove); }
     return tile;
   }
-  return {changeSeason,library, welcome, panel, pose, result, hide};
+  return {changeSeason,library, welcome, panel, pose, result, hide, openBackup, syncViewAvailability};
 }

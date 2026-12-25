@@ -47,7 +47,7 @@ export function translate(s) {
   if((m=s.match(/^(.*)の設計図$/u)))return 'Design for '+names(m[1]);
   if((m=s.match(/^(.*)の記念撮影$/u)))return 'Portrait of '+names(m[1]);
   if((m=s.match(/^(.*)を、ほかのアプリで使えるファイルにします。$/u)))return 'Export '+names(m[1])+' for another app.';
-  if((m=s.match(/^(.*)(のしぐさを選んで、好きな瞬間で止めてみよう。|に会いに来ました。「一つ戻す」で前の子に戻れます。|をアルバムに残しました。|の歩み|の撮影時の姿|を保存しました。|　から見つかりました。)$/u)))return names(m[1])+word(m[2].trim());
+  if((m=s.match(/^(.*)(のしぐさを選んで、好きな瞬間で止めてみよう。|に会いに来ました。「一つ戻す」で前の子に戻れます。|をアルバムに残しました。|の歩み|の撮影時の姿|を保存しました。|のダウンロードを開始しました。|　から見つかりました。)$/u)))return names(m[1])+word(m[2].trim());
   if((m=s.match(/^追加先　(.*)　改名しても同じ子に残ります。$/u)))return 'Adding to '+m[1]+'. Photos stay together after renaming.';
   if((m=s.match(/^(.*)・(\d+)枚$/u)))return m[1]+' · '+m[2]+(m[2]==='1'?' photo':' photos');
   if((m=s.match(/^A　(.*)　もう一枚を選ぼう$/u)))return 'A · '+m[1]+' · Choose one more';

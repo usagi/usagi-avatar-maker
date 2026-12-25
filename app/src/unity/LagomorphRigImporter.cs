@@ -69,9 +69,16 @@ namespace UsagiNetwork.Lagomorphs
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!path.EndsWith(Suffix)) continue;
-                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Beside(path, "Rabbit Mesh.asset"));
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Beside(path, "Rabbit.prefab"));
-                if (mesh == null || prefab == null || mesh.name != Stamp(path, File.ReadAllBytes(path))) Build(path);
+                try
+                {
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Beside(path, "Rabbit Mesh.asset"));
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Beside(path, "Rabbit.prefab"));
+                    if (mesh == null || prefab == null || mesh.name != Stamp(path, File.ReadAllBytes(path))) Build(path);
+                }
+                catch (System.Exception ex)
+                {
+                    Debug.LogError("[Usagi Avatar Maker] Failed to build " + path + ": " + ex);
+                }
             }
         }
 
@@ -302,7 +309,7 @@ namespace UsagiNetwork.Lagomorphs
         {
             string asset = Beside(path, "Rabbit Posture.controller");
             var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(asset);
-            if (existing) return existing;
+            if (existing != null) AssetDatabase.DeleteAsset(asset);
             var controller = AnimatorController.CreateAnimatorControllerAtPath(asset);
             controller.AddParameter("Sit", AnimatorControllerParameterType.Bool);
             var machine = controller.layers[0].stateMachine;
@@ -357,10 +364,18 @@ namespace UsagiNetwork.Lagomorphs
             var stoodAt = bones.Select(b => b.localPosition).ToArray();
             var stood = bones.Select(b => b.localRotation).ToArray();
             var world = bones.Select(b => b.rotation).ToArray();
-            // Parents before children, whatever the order of the list.
-            System.Func<int, int> depth = null;
-            depth = i => parents[i] < 0 || parents[i] == i ? 0 : 1 + depth(parents[i]);
-            var order = Enumerable.Range(0, bones.Length).OrderBy(depth).ToArray();
+            // Parents before children, whatever the order of the list. Guard against malformed cycles.
+            int Depth(int i)
+            {
+                int d = 0, cur = i;
+                while (d < bones.Length && cur >= 0 && cur < parents.Length && parents[cur] >= 0 && parents[cur] != cur)
+                {
+                    cur = parents[cur];
+                    d++;
+                }
+                return d;
+            }
+            var order = Enumerable.Range(0, bones.Length).OrderBy(Depth).ToArray();
             // Sets the body down on the ground as it is posed, and gives the height Unity reads for it.
             System.Func<float> setDown = () =>
             {

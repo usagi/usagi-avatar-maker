@@ -455,3 +455,89 @@ test("commitAlbumRestore commits atomically, aborts on STALE_STATE, CONFLICT, an
   );
   assert.equal(mock4.state.rows.length, 0);
 });
+
+test("refiled photo carrying another rabbitId normalizes cleanly during export and restore planning", () => {
+  const r1 = seedTwentyByTen().slice(0, 3);
+  const r2 = seedTwentyByTen().slice(10, 13);
+  const b1 = parseAlbumBackup(buildAlbumBackup(r1).bytes);
+  const b2 = parseAlbumBackup(buildAlbumBackup(r2).bytes);
+  const groupAId = r1[0].id;
+  // Simulate a photo restored from rabbit B and refiled into rabbit A's local group (leaving old rabbitId).
+  const mixed = [
+    { ...r1[0], albumId: null, rabbitId: b1.entries[0].rabbitId },
+    { ...r1[1], albumId: groupAId, rabbitId: b1.entries[0].rabbitId },
+    { ...r2[0], albumId: groupAId, refiled: true, rabbitId: b2.entries[0].rabbitId },
+  ];
+  const exported = buildAlbumBackup(mixed);
+  assert.equal(exported.manifest.count, 3);
+  assert.equal(exported.manifest.rabbitCount, 1);
+  const parsed = parseAlbumBackup(exported.bytes);
+  const plan = planAlbumRestore(parsed, mixed);
+  assert.equal(plan.conflicts, 0);
+  assert.equal(plan.duplicates, 3);
+});
+
+test("deleting the oldest photo of a legacy group still lets own backup restore missing photo without conflict", async () => {
+  const group = seedTwentyByTen().slice(0, 3).map(r => {
+    const copy = { ...r };
+    delete copy.rabbitId;
+    return copy;
+  });
+  const backup = parseAlbumBackup(buildAlbumBackup(group).bytes);
+  // Delete photo #0 (oldest); remaining photos #1 and #2 keep their local owner id.
+  const remaining = group.slice(1);
+  const plan = planAlbumRestore(backup, remaining);
+  assert.equal(plan.conflicts, 0);
+  assert.equal(plan.duplicates, 2);
+  assert.equal(plan.added, 1);
+  assert.equal(plan.existingOwnerByRabbitId.get(backup.entries[0].rabbitId), remaining[0].albumId ?? remaining[0].id);
+
+  const mock = createMockOpenDb(remaining);
+  const outcome = await commitAlbumRestore(mock.openDb, backup, plan.existingFingerprint);
+  assert.equal(outcome.added, 1);
+  assert.equal(mock.state.rows.length, 3);
+  const restored = mock.state.rows.find(r => r.time === group[0].time);
+  assert.equal(restored.albumId, remaining[0].albumId ?? remaining[0].id);
+});
+
+test("buildAlbumBackup skips unreadable/unsupported records with count, uses dedicated limit codes, and avoids hardcoded JP unnamed labels", () => {
+  const good = {
+    id: 1,
+    albumId: null,
+    avatar: makeAvatar(makeRecipe(1), { name: "" }, 20800),
+    picture: MIN_PNG_DATA_URL,
+    time: Date.UTC(2026, 11, 20),
+  };
+  const futureSchema = {
+    id: 2,
+    albumId: null,
+    avatar: { ...good.avatar, version: 99 },
+    picture: MIN_PNG_DATA_URL,
+    time: Date.UTC(2026, 11, 21),
+  };
+  const brokenPic = {
+    id: 3,
+    albumId: null,
+    avatar: good.avatar,
+    picture: "not-a-data-url",
+    time: Date.UTC(2026, 11, 22),
+  };
+  const built = buildAlbumBackup([good, futureSchema, brokenPic]);
+  assert.equal(built.manifest.count, 1);
+  assert.equal(built.skipped, 2);
+
+  const parsed = parseAlbumBackup(built.bytes);
+  const plan = planAlbumRestore(parsed, []);
+  assert.deepEqual(plan.rabbitNames, [""]);
+  assert.deepEqual(plan.allRabbitNames, [""]);
+
+  const tooMany = Array.from({ length: 501 }, (_, i) => ({
+    ...good,
+    id: i + 1,
+    time: Date.UTC(2026, 11, 1) + i * 1000,
+  }));
+  assert.throws(
+    () => buildAlbumBackup(tooMany),
+    err => err instanceof BackupError && err.code === "TOO_MANY_PHOTOS" && err.max === 500
+  );
+});

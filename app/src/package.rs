@@ -290,7 +290,7 @@ fn entry(tar: &mut Vec<u8>, name: &str, data: &[u8]) {
     header[124..136].copy_from_slice(format!("{:011o}\0", data.len()).as_bytes());
     // Unity can skip changed scripts when the extracted file keeps the same
     // modification time. Advance this UTC revision when bundled assets change.
-    const ASSET_REVISION: u64 = 1_798_165_000; // 2026-12-25 11:00 JST
+    const ASSET_REVISION: u64 = 1_798_180_000; // 2026-12-25 15:10 JST
     header[136..148].copy_from_slice(format!("{ASSET_REVISION:011o}\0").as_bytes());
     header[148..156].copy_from_slice(b"        ");
     header[156] = b'0';

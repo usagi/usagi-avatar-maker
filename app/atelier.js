@@ -201,7 +201,7 @@ export function coatColourName(hex, nearest) {
  * `storage` keeps the rabbit being made on this device between visits (null: nowhere).
  * Returns `{sync()}`, to call when the rabbit was changed without the recipe telling.
  */
-export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver, pictures = "samples/", storage = null, openedFromLink = false }) {
+export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver, pictures = "samples/", storage = null, openedFromLink = false, hasView = () => true }) {
   const identity = recipe.identity;
   const saved = h("p", { class:"draft-state", role:"status" },
     storage ? "編集すると、この端末に続きが残ります。" : "この端末では自動保存できません。設計図を保存してください。");
@@ -217,16 +217,50 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   const copy=h("button",{type:"button",class:"btn small",onclick:()=>{
     try {
       flush();
-      said.textContent=recipe.saveFile(()=>window.removeEventListener("beforeunload",leaving));
+      said.textContent=recipe.saveFile();
     } catch { said.textContent="設計図を作れません。名前や入力内容を確認してください。"; }
   }},"今の設計図を保存");
+  const rescueRaw=h("button",{type:"button",class:"btn small",hidden:true,onclick:()=>{
+    try {
+      const raw=storage?.getItem(STORE);
+      if(raw==null)return;
+      const blob=new Blob([raw],{type:"application/json"});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement("a");
+      link.href=url;
+      link.download="usagi-unreadable-draft.json";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),10000);
+      said.textContent="読めないデータの控えのダウンロードを開始しました。";
+    } catch { said.textContent="控えを作成できませんでした。"; }
+  }},"読めないデータを退避");
+  const resetDraft=h("button",{type:"button",class:"btn small",hidden:true,onclick:()=>{
+    const isEn=document.documentElement.lang==="en";
+    if(!confirm(isEn
+      ?"Clear the unreadable draft and resume autosave? Your album photos will stay."
+      :"読めない下書きを消去して自動保存を再開しますか？　アルバムの写真はそのまま残ります。"))return;
+    try {
+      storage?.removeItem(STORE);
+      unreadable=false;
+      baseline=null;
+      warning.hidden=true;
+      saved.hidden=false;
+      rescueRaw.hidden=resetDraft.hidden=true;
+      said.textContent="新しい下書きで自動保存を再開しました。";
+      schedule();
+      flush();
+    } catch { said.textContent="下書きを消去できませんでした。"; }
+  }},"新しい下書きで再開");
   const retry=h("button",{type:"button",class:"btn small",onclick:()=>{keep();flush()}},"再試行");
-  const warning=h("div",{class:"draft-warning",hidden:true},reason,copy,retry);
+  const warning=h("div",{class:"draft-warning",hidden:true},reason,copy,rescueRaw,resetDraft,retry);
   function blocked(text,again=false) {
     reason.textContent=text;
     saved.hidden=true;
     warning.hidden=false;
     retry.hidden=!again;
+    rescueRaw.hidden=resetDraft.hidden=!unreadable;
   }
   function flush() {
     if (!saving) return;
@@ -661,8 +695,9 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     if(shutter.disabled)return;
     shutter.disabled=true;
     feedback.textContent="写真を仕上げています…";
-    const pose = choices.find(b=>b.getAttribute("aria-pressed")==="true")?.textContent ?? "自然なしぐさ";
-    const title = (identity.name.value.trim() || "うさぎ")+"・"+pose;
+    const isEn = document.documentElement.lang === "en";
+    const pose = choices.find(b=>b.getAttribute("aria-pressed")==="true")?.textContent?.trim() || (isEn ? "Natural pose" : "自然なしぐさ");
+    const title = (identity.name.value.trim() || (isEn ? "rabbit" : "うさぎ"))+(isEn ? " - " : "・")+pose;
     const transparent=clear.checked;
     try {
       const {blob,filename}=await photo.save(Number(size.value),title);
@@ -693,11 +728,14 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   }
   const portraitShot = ["右から呼ぶ", () => look.notice(1)];
   const shots = [...actions, ["左から呼ぶ", () => look.notice(-1)], portraitShot];
-  const choices = shots.map(([label, run]) => h("button", { type: "button", class: "btn small", onclick: () => {
-    choices.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === label)));
-    album.result.textContent = "";
-    run();
-  } }, label));
+  const choices = shots.map(([label, run]) => {
+    const btn = h("button", { type: "button", class: "btn small", "data-pose": label, onclick: () => {
+      choices.forEach(button => button.setAttribute("aria-pressed", String(button === btn)));
+      album.result.textContent = "";
+      run();
+    } }, label);
+    return btn;
+  });
   const exit = h("button", { type: "button", class: "btn small", onclick: () => {
     photo.leave(); sheet.classList.remove("shooting"); enter.focus();
   } }, "編集に戻る");
@@ -708,7 +746,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     sheet.classList.add("shooting"); photo.enter(tick); backdrop(); exit.focus();
   } }, "撮影");
   const seasonName = r => SPECIAL_COATS.find(row=>row[0]===r.coat)?.[1] ?? (SUMMERY.includes(r.coat) ? "夏毛" : "冬毛");
-  const album = mountAlbum({h, recipe, look,
+  const album = mountAlbum({h, recipe, look, hasView,
     rename(value) {
       fields[0].input.value=identity.name.value=value;
       showTag();
@@ -732,7 +770,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       sync();
       keep();
       open("name");
-      look.greet(data);
+      if (hasView()) look.greet(data);
       said.textContent = (data.name || "この子")+"に会いに来ました。「一つ戻す」で前の子に戻れます。";
     },
     onCompare(design, picture) {
@@ -1234,13 +1272,22 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   sync();
   return { saveIdentity:schedule, firstFrame() {
     guide.launch.disabled = album.library.disabled = album.welcome.disabled = portrait.disabled = call.disabled = false;
+    album.syncViewAvailability();
     if (said.contains(preparing) && !panels[0].hidden)
       said.replaceChildren("ユキウサギがこちらに気づくかな？",invite);
     else preparing.remove();
+  }, viewFailed() {
+    album.library.disabled = false;
+    album.syncViewAvailability();
+  }, openStudio() {
+    if (hasView() && !enter.disabled) enter.click();
+  }, openAlbumBackup() {
+    album.library.disabled = false;
+    album.openBackup();
   }, sync: adopted => { sync(); if (adopted) keep(); }, leaveStudio() {
     flush();
     guide.leave();
-    if (!album.panel.hidden) album.hide();
+    if (!album.panel.hidden) album.hide(true);
     endPair(false);
     if (sheet.classList.contains("shooting")) {
       photo.leave();

@@ -227,17 +227,10 @@ function resolveGroupIdentities(records) {
         : derivePhotoId({ avatar, time: page.time, mime, imageSha256 });
       return { page, owner, avatar, mime, bytes, imageSha256, photoId };
     });
-    const storedRabbitIds = new Set(
-      prepared
-        .map(item => item.page.rabbitId)
-        .filter(id => typeof id === "string" && RABBIT_ID_RE.test(id))
-    );
-    if (storedRabbitIds.size > 1) {
-      throw new BackupError("CONFLICT", `Multiple rabbitIds in local group #${owner}`);
-    }
-    const rabbitId = storedRabbitIds.size === 1
-      ? [...storedRabbitIds][0]
-      : deriveRabbitId(prepared[0].photoId);
+    const storedRabbitId = prepared
+      .map(item => item.page.rabbitId)
+      .find(id => typeof id === "string" && RABBIT_ID_RE.test(id));
+    const rabbitId = storedRabbitId ?? deriveRabbitId(prepared[0].photoId);
     for (const item of prepared) {
       byLocalId.set(item.page.id, { ...item, rabbitId });
     }
@@ -476,16 +469,28 @@ function decodeZipStoreStrict(rawInput) {
 // ---- Public backup API ----
 export function buildAlbumBackup(records, { onlyOwnerId = null, now = new Date() } = {}) {
   if (!Array.isArray(records)) throw new BackupError("INVALID_RECORD", "Records must be an array");
-  const readable = records.filter(isReadableRecord);
-  const selected = onlyOwnerId == null
-    ? readable
-    : readable.filter(page => ownerOf(page) === onlyOwnerId);
+  const scoped = onlyOwnerId == null
+    ? records
+    : records.filter(page => page && Number.isSafeInteger(ownerOf(page)) && ownerOf(page) === onlyOwnerId);
 
-  if (selected.length > MAX_PHOTOS) {
-    throw new BackupError("TOO_MANY_PHOTOS", `Cannot export more than ${MAX_PHOTOS} photos at once`);
+  const valid = [];
+  let skipped = 0;
+  for (const page of scoped) {
+    if (!isReadableRecord(page)) { skipped++; continue; }
+    try {
+      readAvatar(page.avatar);
+      decodeDataUrl(page.picture);
+      valid.push(page);
+    } catch {
+      skipped++;
+    }
   }
 
-  const resolvedMap = resolveGroupIdentities(selected);
+  if (valid.length > MAX_PHOTOS) {
+    throw new BackupError("TOO_MANY_PHOTOS", `Cannot export more than ${MAX_PHOTOS} photos at once`, { count: valid.length, max: MAX_PHOTOS });
+  }
+
+  const resolvedMap = resolveGroupIdentities(valid);
   const items = [...resolvedMap.values()].sort((a, b) => chronological(a.page, b.page));
 
   const entries = [];
@@ -517,7 +522,7 @@ export function buildAlbumBackup(records, { onlyOwnerId = null, now = new Date()
     files.push({ name: filePath, bytes: item.bytes });
     totalImageBytes += item.bytes.length;
     if (totalImageBytes > MAX_TOTAL_UNPACKED_BYTES - MAX_MANIFEST_BYTES) {
-      throw new BackupError("CORRUPT_BACKUP", "Total image size exceeds backup limit");
+      throw new BackupError("SIZE_LIMIT_EXCEEDED", "Total image size exceeds backup limit");
     }
   }
 
@@ -534,11 +539,11 @@ export function buildAlbumBackup(records, { onlyOwnerId = null, now = new Date()
   };
   const manifestBytes = utf8Encoder.encode(JSON.stringify(manifest));
   if (manifestBytes.length > MAX_MANIFEST_BYTES) {
-    throw new BackupError("CORRUPT_BACKUP", "Manifest exceeds size limit");
+    throw new BackupError("SIZE_LIMIT_EXCEEDED", "Manifest exceeds size limit");
   }
 
   const zipBytes = encodeZipStore([{ name: "manifest.json", bytes: manifestBytes }, ...files], now);
-  return { bytes: zipBytes, manifest };
+  return { bytes: zipBytes, manifest, skipped };
 }
 
 export function parseAlbumBackup(rawBytes) {
@@ -674,7 +679,6 @@ export function parseAlbumBackup(rawBytes) {
 function entryContentDigest(item) {
   return sha256Hex(canonicalJson({
     photoId: item.photoId,
-    rabbitId: item.rabbitId,
     time: item.time,
     avatar: item.avatar,
     mime: item.mime,
@@ -743,13 +747,16 @@ export function planAlbumRestore(parsed, existingRecords = []) {
       const incomingDigest = entryContentDigest(entry);
       if (existingDigest === incomingDigest) {
         duplicateIds.push(entry.photoId);
+        if (!existingOwnerByRabbitId.has(entry.rabbitId)) {
+          existingOwnerByRabbitId.set(entry.rabbitId, existing.owner);
+        }
       } else {
         conflictIds.push(entry.photoId);
       }
       continue;
     }
     addedEntries.push(entry);
-    rabbitNameMap.set(entry.rabbitId, entry.avatar.name || "名前のない一羽");
+    rabbitNameMap.set(entry.rabbitId, entry.avatar.name || "");
   }
 
   const allRabbitNames = [];
@@ -757,7 +764,7 @@ export function planAlbumRestore(parsed, existingRecords = []) {
   for (const entry of parsed.entries) {
     if (seenRabbits.has(entry.rabbitId)) continue;
     seenRabbits.add(entry.rabbitId);
-    allRabbitNames.push(entry.avatar.name || "名前のない一羽");
+    allRabbitNames.push(entry.avatar.name || "");
   }
 
   return {
@@ -826,7 +833,7 @@ export async function commitAlbumRestore(openDb, parsed, expectedFingerprint) {
 
         const ownerByRabbitId = new Map(plan.existingOwnerByRabbitId);
         const queue = [...plan.addedEntries].sort((a, b) => a.time - b.time || a.photoId.localeCompare(b.photoId));
-        const firstName = queue.find(e => e.avatar.name)?.avatar.name || "名前のない一羽";
+        const firstName = queue.find(e => e.avatar.name)?.avatar.name || "";
         result = { added: queue.length, duplicates: plan.duplicates, firstName };
 
         let index = 0;

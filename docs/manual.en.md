@@ -25,7 +25,7 @@
 ## FAQ
 
 ### Q1. How do I move my rabbits and photos to another browser or device?
-Use the personal **album ZIP backup & restore** flow. Restore previews counts, duplicates, and conflicts before writing, and stops safely without touching existing data if anything is invalid or storage runs out (importing the same ZIP twice adds 0 duplicates). For a single rabbit or sharing with someone else, use a design file or share link instead.
+Open **Studio → Album → Backup and restore (personal ZIP)** (also reachable from the **Share** tab). Restore previews counts, duplicates, and conflicts before writing, and stops safely without touching existing data if anything is invalid or storage runs out (importing the same ZIP twice adds 0 duplicates). For a single rabbit or sharing with someone else, use a design file or share link instead.
 
 ### Q2. How do I upload to VRChat?
 Install **lilToon** and **VRChat Avatars SDK 3.x** in your Unity project first, then import the entire **Humanoid `.unitypackage`**. It automatically creates `HumanoidRig/VRChat.prefab` with `VRCAvatarDescriptor`, ear/tail `VRCPhysBone`, `Sit` / `Sniff` / `Close Eyes` menu toggles, and compressed streaming textures. Even with **lilToon + UAM Fleece** enabled on long-haired rabbits, the avatar stays within the **PC `Good`** polygon limit (≤ 70,000 triangles, Built-in pipeline only).
@@ -41,7 +41,7 @@ Turn on **Protect highlights** on the VRM export step (it only adjusts exported 
 | Type | Contents | Best for | Storage & notes |
 |---|---|---|---|
 | **Browser album** | Photos, names, order, designs | Everyday browsing | Local to this browser (cleared if site data is wiped) |
-| **Album ZIP backup** | Original PNGs, IDs, history, checksums | Moving devices / personal backup | Any folder you pick (excludes saved looks & unsaved edits) |
+| **Album ZIP backup** | Album portraits (380×236 WebP), IDs, history, checksums | Moving devices / personal backup | Any folder you pick (high-res Photo Studio PNGs are saved separately; excludes saved looks & unsaved edits) |
 | **Design file** | One rabbit's shape, coat, name, etc. | Saving or sending one rabbit | Local JSON file (no photos) |
 | **Share link** | One rabbit's design, name, entered creator info | Sharing via chat or social media | URL fragment (no app server involved) |
 

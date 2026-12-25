@@ -584,8 +584,15 @@ namespace UsagiNetwork.Lagomorphs
                 }
                 if (sitClips != null && sitClips.Length >= 3)
                 {
-                    var actionCtrl = BuildActionController(path, sitClips);
-                    baseLayers[3] = MakeLayer(VRCAvatarDescriptor.AnimLayerType.Action, false, actionCtrl);
+                    if (sitClips[0] != null && sitClips[1] != null && sitClips[2] != null)
+                    {
+                        var actionCtrl = BuildActionController(path, sitClips);
+                        baseLayers[3] = MakeLayer(VRCAvatarDescriptor.AnimLayerType.Action, false, actionCtrl);
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[Usagi Avatar Maker] VRChat Action layer skipped (missing sit clip element): " + path);
+                    }
                 }
                 desc.baseAnimationLayers = baseLayers.ToArray();
                 desc.specialAnimationLayers = new[]
@@ -602,8 +609,10 @@ namespace UsagiNetwork.Lagomorphs
                 ConfigureEarPhysBones(copy.transform, animator, desc.ViewPosition, sourceBones, tips);
                 AddTailPhysBone(copy.transform, sourceBones, tips);
 
-                PrefabUtility.SaveAsPrefabAsset(copy, Beside(path, "VRChat.prefab"));
-                Debug.Log("[Usagi Avatar Maker] Built VRChat prefab at " + Beside(path, "VRChat.prefab"));
+                var prefabPath = Beside(path, "VRChat.prefab");
+                var saved = PrefabUtility.SaveAsPrefabAsset(copy, prefabPath);
+                if (saved == null) Debug.LogError("[Usagi Avatar Maker] Failed to save VRChat prefab at " + prefabPath);
+                else Debug.Log("[Usagi Avatar Maker] Built VRChat prefab at " + prefabPath);
             }
             finally
             {

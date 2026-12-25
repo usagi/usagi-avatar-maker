@@ -57,6 +57,7 @@ public static class UAMCoatBuilder {
    Add(a,x);Add(b,y);Add(c,z);
    var list=w.OrderByDescending(k=>k.Value).Take(4).ToList();
    float total=list.Sum(k=>k.Value);
+   if(total<=1e-6f)return default;
    while(list.Count<4)list.Add(default);
    return new BoneWeight{boneIndex0=list[0].Key,boneIndex1=list[1].Key,boneIndex2=list[2].Key,boneIndex3=list[3].Key,
     weight0=list[0].Value/total,weight1=list[1].Value/total,weight2=list[2].Value/total,weight3=list[3].Value/total};

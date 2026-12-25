@@ -6,6 +6,7 @@ import {english} from './english.js';
 import {species} from './species.js';
 import {entries} from './field-guide.js';
 import {termsVersion,usageTerms,englishTerms} from './avatar-terms.js';
+import {KINDS} from './transfer.js';
 
 test('every sample and field note has an English rendering',()=>{
   for(const s of species){
@@ -31,4 +32,14 @@ test('both readers describe the same edition and identify the controlling text',
   assert(usageTerms.includes('第'+termsVersion+'版'));
   assert(englishTerms.includes('Version '+termsVersion));
   assert(englishTerms.includes('Japanese original prevails'));
+});
+
+test('all export kind labels and Unity/VRChat steps translate cleanly to English',()=>{
+  for(const kind of KINDS){
+    for(const text of [kind.title,kind.detail,kind.place,...kind.chips,kind.format,...kind.next]){
+      assert.doesNotMatch(translate(text),/[ぁ-龠]/u,`Untranslated Japanese in: ${text}`);
+    }
+  }
+  assert.equal(translate('白.usagi.json のダウンロードを開始しました。'),'白.usagi.json download started.');
+  assert.equal(translate('MB　のダウンロードを開始しました。'),' MB download started.');
 });

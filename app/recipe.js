@@ -154,7 +154,7 @@ export function mountRecipe(panel, currentChoice, currentWidth, currentShape, pa
     link.click();
     if(typeof onDownload==="function")onDownload();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    return message.textContent = link.download + " を保存しました。";
+    return message.textContent = link.download + " のダウンロードを開始しました。";
   }
   save.onclick = saveFile;
   function restore(recipe) {

@@ -194,3 +194,14 @@ test("compressVrm shrinks embedded PNGs, keeps non-image bufferViews byte-for-by
   assert.deepEqual(bin.subarray(parsed.bufferViews[2].byteOffset, parsed.bufferViews[2].byteOffset + tail.length), tail);
   assert.ok(parsed.bufferViews[1].byteLength < png.length);
 });
+
+test("compressVrm rejects GLB JSON chunk exceeding size limit", async () => {
+  const buf = new Uint8Array(32);
+  const v = new DataView(buf.buffer);
+  v.setUint32(0, 0x46546c67, true);
+  v.setUint32(4, 2, true);
+  v.setUint32(8, 32, true);
+  v.setUint32(12, (8 << 20) + 4, true); // > 8 MiB
+  v.setUint32(16, 0x4e4f534a, true);
+  await assert.rejects(() => compressVrm(buf), /exceeds size limit/);
+});
