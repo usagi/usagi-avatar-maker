@@ -453,6 +453,7 @@ export const english = {
   "→ 体格に合わせる": "→ Match build",
   "見本の毛色": "Sample coat",
   "うさぎの毛色": "Rabbit colors",
+  "名前のついた毛色とブロークンは、ロップやダッチなど家うさぎの品種を選ぶと使えます。": "Choose a pet breed such as the lop or the Dutch to use the named colors and Broken.",
   "オレンジ": "Orange",
   "フォーン": "Fawn",
   "チェスナット": "Chestnut",

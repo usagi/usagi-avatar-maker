@@ -719,7 +719,8 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     h("p",{class:"note"},"春は背に夏毛がのぞき、秋は足もとから冬毛に。模様を残したまま、下で両方の毛色を調整できます。"));
   const otherCoatsBox = h("div", {}, h("h3", {}, "ほかの毛衣"), otherCoats);
   const coatSources=h("div",{class:"chips","aria-label":"被毛の見本"});
-  const coat = [varietyBox,coatSources,seasonsOfChange,h("p", {}, "単色を選ぶとその季節の色分布に優先します。"), ...colours.map(c => c.box),
+  const varietyNote = h("p", {class: "note"}, "名前のついた毛色とブロークンは、ロップやダッチなど家うさぎの品種を選ぶと使えます。");
+  const coat = [varietyBox,varietyNote,coatSources,seasonsOfChange,h("p", {}, "単色を選ぶとその季節の色分布に優先します。"), ...colours.map(c => c.box),
     localMarks, h("h3", {}, "全身の斑模様"), h("div", { class: "row" }, h("label", { class: "switch" }, patterned, h("i", {}), "入れる"), reroll), otherCoatsBox];
 
   // 4 Name.
@@ -1338,6 +1339,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     for (const e of earShapes) e.button.setAttribute("aria-pressed", String(r.earShape === e.value));
     formerBox.hidden = !hasFormer(r);
     varietyBox.hidden = !takesVariety(r);
+    varietyNote.hidden = !varietyBox.hidden;
     const flat = r.palette.summer || r.palette.winter;
     for (const d of dressed) d.button.setAttribute("aria-pressed", String(!flat && d.id === (r.variety?.id ?? null)));
     broken.checked = Number.isInteger(r.variety?.broken);
