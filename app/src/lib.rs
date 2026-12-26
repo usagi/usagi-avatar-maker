@@ -20,6 +20,7 @@
 //! Share the fitted gesture solvers with the Unity clip sampler.
 //! Shape the inner wrist in the same seated coordinates for both renderers.
 //! Blend free ear motion into the skin and coat in the same draw.
+//! A touch on the picture is traced back to the coat, to place and drag its patches (`spots.rs`).
 //! The coat layout shares its eye and body frame with exported textures.
 //! Local coat marks follow the rest chart, including toe anchors from the current rig.
 //! Apply a complete recipe in one geometry pass, including face and dewlap overrides.
@@ -64,6 +65,7 @@ mod kick;
 mod mount;
 mod wash;
 mod pinna_motion;
+mod spots;
 mod gestures;
 mod model;
 pub mod sections;
@@ -83,7 +85,7 @@ use wasm_bindgen::prelude::*;
 use wgpu::util::DeviceExt;
 /// Where the drift of a long coat starts in the scene uniform (`Scene.drift`).
 const DRIFT: u64 = 64 * 38 + 800 + (35 + 93 + 4 * model::BIB_SAMPLES as u64) * 16;
-/// After it `Scene.paleEar`: the strip up the ear, then the tufts of the coat (`Morphology::tousle`).
+/// After it `Scene.paleEar`: the strip up the ear, the tufts of the coat (`Morphology::tousle`), the mane and the upright hair of a rex.
 const PALE_EAR: u64 = DRIFT + 32;
 /// After it the points of a coat variety (`Scene.points`) and the seed and switch of a broken coat (`Scene.broken`).
 const BROKEN: u64 = PALE_EAR + 16 + 4 * export::Points::NUMBERS as u64;
@@ -148,6 +150,8 @@ pub struct View {
     iris_value: f32,
     iris_gold: f32,
     view_projection: Mat4,
+    /// The bones of the last picture drawn.
+    pose: [Mat4; 37],
     last_time: f32,
     lag: f32,
     speed: f32,
@@ -621,7 +625,7 @@ pub fn open(gpu: CanvasDevice, preset: u32, prepared: Option<OpeningSkin>, desig
     queue.write_buffer(&camera, 64 * 38 + 320, bytemuck::bytes_of(&morph.trunk_wool));
     queue.write_buffer(&camera, 64 * 38 + 324, bytemuck::bytes_of(&morph.lip_detail));
     queue.write_buffer(&camera, 64 * 38 + 332, bytemuck::bytes_of(&morph.pale_tips));
-    queue.write_buffer(&camera, PALE_EAR + 4, bytemuck::bytes_of(&morph.tousle));
+    queue.write_buffer(&camera, PALE_EAR + 4, bytemuck::cast_slice(&[morph.tousle, morph.mane_share(), morph.velvet]));
     queue.write_buffer(&camera, PALE_EAR + 16, bytemuck::cast_slice(&export::Points::default().numbers()));
     Ok(View {
         validation, snapshot: None,
@@ -653,6 +657,7 @@ pub fn open(gpu: CanvasDevice, preset: u32, prepared: Option<OpeningSkin>, desig
         morph,
         posture: None,
         view_projection: Mat4::IDENTITY,
+        pose: [Mat4::IDENTITY; 37],
         last_time: 0.,
         lag: 0.,
         speed: 0.,
@@ -799,6 +804,7 @@ struct Geometry {
     packed: Vec<u8>,
     inherited: u32,
     coat_frame: export::CoatFrame,
+    surface: spots::Surface,
     gestures: gestures::Fit,
     dewlap: dewlap::Motion,
     patches: Option<Vec<CoatPatch>>,
@@ -1421,7 +1427,8 @@ fn build_with_skin(device: &wgpu::Device, morph: &model::Morphology, legacy_coat
         .expect("corneal centre");
     let eye_center = Vec3::from_array(eye.p).abs();
     let eye_chart = Vec3::from_array(eye.chart).abs();
-    Geometry { whole, eye_center, eye_chart, packed, inherited, coat_frame, gestures, dewlap: Default::default(), patches, legacy_coat, area_roots, cards: None, vertices, skin_end, body_end, fur_end, lid_coat_end, count, rig }
+    let surface = spots::Surface::new((0..skin_count).map(at), coat_frame.axis);
+    Geometry { whole, eye_center, eye_chart, packed, inherited, coat_frame, surface, gestures, dewlap: Default::default(), patches, legacy_coat, area_roots, cards: None, vertices, skin_end, body_end, fur_end, lid_coat_end, count, rig }
 }
 
 #[wasm_bindgen]
@@ -1437,6 +1444,20 @@ impl View {
 
     /// Keep the export inspection aligned with the live orbit and crop.
     pub fn view_projection(&self) -> Vec<f32> { self.view_projection.to_cols_array().to_vec() }
+    /// What lies under a point of the last picture (0..1 from the top left): nothing for the
+    /// background, one zero for a part that takes no movable patch, else a patch's two places.
+    pub fn touch_coat(&self, x: f32, y: f32) -> Vec<f32> {
+        match self.geometry.surface.touch(&self.pose, self.view_projection, glam::Vec2::new(2. * x - 1., 1. - 2. * y)) {
+            spots::Touch::Miss => Vec::new(),
+            spots::Touch::Elsewhere => vec![0.],
+            spots::Touch::Coat(place) => place.to_vec(),
+        }
+    }
+    /// Where the four movable patches lie on the last picture: x, y, radius, facing.
+    pub fn spot_rings(&mut self) -> Vec<f32> {
+        let spots = std::array::from_fn(|i| self.coat.layout[4 + i]);
+        self.geometry.surface.rings(&self.pose, self.view_projection, &spots).to_vec()
+    }
     pub fn set_background(&mut self, rgb: Option<u32>, transparent: bool) {
         self.background = if transparent {
             Some(wgpu::Color::TRANSPARENT)
@@ -1521,7 +1542,7 @@ impl View {
         self.queue.write_buffer(&self.camera, 64 * 38 + 320, bytemuck::bytes_of(&morph.trunk_wool));
         self.queue.write_buffer(&self.camera, 64 * 38 + 324, bytemuck::bytes_of(&morph.lip_detail));
         self.queue.write_buffer(&self.camera, 64 * 38 + 332, bytemuck::bytes_of(&morph.pale_tips));
-        self.queue.write_buffer(&self.camera, PALE_EAR + 4, bytemuck::bytes_of(&morph.tousle));
+        self.queue.write_buffer(&self.camera, PALE_EAR + 4, bytemuck::cast_slice(&[morph.tousle, morph.mane_share(), morph.velvet]));
         if morph != self.morph {
             let next = match self.alternate.take() {
                 Some(other) if other.0 == morph && other.1.legacy_coat == self.geometry.legacy_coat => other.1,
@@ -1870,7 +1891,7 @@ impl View {
         // cannot leave behind velocity from a different gesture or individual.
         let mut previous = pose;
         let (rise, squint, prop) = self.geometry.gestures.apply(rig, &self.morph, &mut pose, action, action_time);
-        if self.morph.trunk_wool > 0. {
+        if self.morph.long_hair() {
             let mut drift = [[0f32; 4]; 2];
             if action_time > 0. && !matches!(action, BodyAction::Rest) {
                 self.geometry.gestures.apply(rig, &self.morph, &mut previous, action, (action_time - 0.075).max(0.));
@@ -1985,6 +2006,7 @@ impl View {
         let m =
             Mat4::perspective_rh(0.64, aspect, 0.03, 60.) * Mat4::look_at_rh(eye, center, Vec3::Y);
         self.view_projection = m;
+        self.pose = pose;
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&m.to_cols_array()));
         if self.background.is_none() {
@@ -2037,7 +2059,7 @@ impl View {
                 std::borrow::Cow::Owned((0..self.geometry.skin_end / 36).map(|i| i*36).collect())
             };
             let root_count = roots.len() as u32;
-            let fleece = matches!(mode, 18 | 20) && self.morph.trunk_wool > 0.;
+            let fleece = matches!(mode, 18 | 20) && self.morph.long_hair();
             let count = root_count * if fleece || matches!(mode, 21..=29) { 12 } else { 6 };
             let root_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("fur card source offsets"), contents: bytemuck::cast_slice(&roots),
@@ -2124,7 +2146,7 @@ impl View {
                 }
                 18..=30 => {
                     pass.draw(0..self.geometry.body_end, 34..35);
-                    if self.morph.winter_coat > 0. || self.morph.face_plush_mm > 0. || self.morph.trunk_wool > 0. {
+                    if self.morph.winter_coat > 0. || self.morph.face_plush_mm > 0. || self.morph.long_hair() {
                         pass.draw(0..self.geometry.skin_end, 35..41);
                     }
                 }
@@ -2169,7 +2191,7 @@ impl View {
             pass.set_bind_group(0,&self.accumulation_bindings,&[]);
             // Only the outer half of long fleece needs partial coverage.
             // The opaque pass retains the short facial and ear tufts.
-            if self.morph.trunk_wool > 0. {
+            if self.morph.long_hair() {
                 pass.set_vertex_buffer(0, self.geometry.vertices.slice(..));
                 pass.draw(0..self.geometry.skin_end, 38..41);
             }
@@ -2295,9 +2317,9 @@ mod neck_coat_tests {
     #[test]
     fn reared_throat_section_stays_open_and_stretched_belly_reaches_floor() {
         let mixed = [
-            ("compact-wide", species::mix(&[0,0,0,0,0,1,0,0,3]).unwrap()),
-            ("compact", species::mix(&[0,0,1,0,0,0,0,1,0]).unwrap()),
-            ("compact-wool", species::mix(&[0,0,0,1,0,0,0,0,1]).unwrap()),
+            ("compact-wide", species::mix(&species::row(&[0,0,0,0,0,1,0,0,3])).unwrap()),
+            ("compact", species::mix(&species::row(&[0,0,1,0,0,0,0,1,0])).unwrap()),
+            ("compact-wool", species::mix(&species::row(&[0,0,0,1,0,0,0,0,1])).unwrap()),
         ];
         let samples = species::all();
         for (key, m) in samples.iter().map(|s| (&s.key[..], &s.shape))
@@ -2776,7 +2798,8 @@ mod coat_input_tests {
             let back = shaft(0.84);
             let front = shaft(1.08);
             assert!(back.is_finite() && front.is_finite());
-            if m.trunk_wool == 0. {
+            // A mane or a fleece grows a beard under the jaw.
+            if !m.long_hair() {
                 assert!(back.x < -0.03 && back.y < 0., "{} {back:?}", sample.key);
                 assert!(back.length() > front.length(), "{} {front:?}", sample.key);
             }

@@ -115,10 +115,11 @@ mod tests {
             .iter()
             .map(|s| (s.key.to_string(), s.shape.clone()))
             .collect();
-        for i in 0..9 {
+        let n = crate::species::all().len();
+        for i in 0..n {
             for j in 0..i {
                 for weight in 1..4 {
-                    let mut w = [0; 9];
+                    let mut w = vec![0; n];
                     w[i] = weight;
                     w[j] = 4 - weight;
                     cases.push((
@@ -128,7 +129,7 @@ mod tests {
                 }
             }
         }
-        cases.push(("all".into(), crate::species::mix(&[1; 9]).unwrap()));
+        cases.push(("all".into(), crate::species::mix(&vec![1; n]).unwrap()));
         for (key, m) in cases {
             let r = Skeleton::new(&m);
             let r = r.settled(&r.crouch(&m, m.crouch));

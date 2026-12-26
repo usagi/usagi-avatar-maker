@@ -9,15 +9,14 @@
 // Share compiled code with the worker. Defer the optional snapshot write until first paint.
 // One replaceable derived mesh per application path. Recipes remain authoritative.
 // Physical proportions only: coat, name, author and contact never enter the key.
-import {readRecipe,designWeights} from "./avatar-data.js";
-import {species} from "./species.js";
+import {bases,readRecipe,designWeights} from "./avatar-data.js";
 import {hash,initialSkin} from "./first.js";
 
 export function proportions(recipe){
  const r=readRecipe(recipe);
  return Uint32Array.from([...designWeights(r),r.width,Number(r.shape==="rounded"),r.face.eye,r.face.muzzle,r.face.cheek,r.dewlap]);
 }
-const standard=[...species.map(s=>Number(s.id==="lepus-timidus")),100,0,100,100,100,0].join();
+const standard=[...bases.map(s=>Number(s.id==="lepus-timidus")),100,0,100,100,100,0].join();
 const standardFamily=standard.split(",").slice(0,-6).join();
 const slot=new URL("./.last-skin",import.meta.url).href;
 const cacheName="uam-skin-v1";

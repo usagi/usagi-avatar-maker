@@ -1,3 +1,4 @@
+// A mane, velvet and the Dutch pattern follow the same rest-space zones as the offline bake.
 // Seasonal patches share one rest-space fraction for colour, loft and tip coverage.
 // Lay short guard hairs over the flank and break up parallel streaks in the
 // rest chart. Seasonal length and local pile, rather than breed, set the taper.
@@ -47,6 +48,16 @@ struct Scene { camera:mat4x4f, bone:array<mat4x4f,37>, motion:vec4f, sniff:vec4f
 @group(0) @binding(2) var furMasks:texture_2d<f32>;
 @group(0) @binding(3) var combSampler:sampler;
 struct V { @builtin(position) clip:vec4f, @location(0) normal:vec3f, @location(1) color:vec3f, @location(2) point:vec3f, @location(3) layer:f32, @location(4) @interpolate(flat) mode:u32, @location(5) eye:vec3f, @location(6) world:vec3f, @location(7) flow:vec3f, @location(8) cardSide:f32, @location(9) @interpolate(flat) softEdge:u32, @location(10) worldFiber:vec3f, @location(11) coatMasks:vec4f, @location(12) shaftLight:f32, @location(13) summer:f32, @location(14) chestTip:f32 }
+// How far the hair here is long, 0 to 1: the fleece of an Angora everywhere, a mane round the head
+// only (scene.paleEar.z). The region is the same as mane_region in coat.rs.
+fn mane_region(p:vec3f)->f32 {
+ let head=smoothstep(0.97,1.08,p.y);
+ let face=0.70+0.10*smoothstep(1.34,1.44,p.y);
+ return (1.-smoothstep(face,face+0.13,p.x)*head)*smoothstep(0.10,0.42,p.x)*smoothstep(0.56,0.86,p.y)*(1.-smoothstep(0.98,1.10,p.x));
+}
+fn long_hair(p:vec3f)->f32 {
+ return max(clamp(scene.wool/0.32,0.,1.),scene.paleEar.z*smoothstep(0.08,0.50,mane_region(p)));
+}
 fn safe_norm(v:vec3f)->vec3f { return v/max(length(v),1e-5); }
 // Skin coordinates exclude the eyelid margins and the short central lip.
 fn outer_cheek(p:vec3f,feature:vec3f)->f32 {
@@ -191,6 +202,20 @@ fn broken_colour(seed:u32,p:vec3f,tail:f32)->f32 {
  let field=noise(p*2.7+offset)+0.13*noise(p*9.+offset)+0.42*(p.y-0.86)-0.55*smoothstep(0.30,0.62,p.x);
  let back=smoothstep(0.52,0.57,field)*smoothstep(0.34,0.46,p.y);
  return max(max(head,back),tail);
+}
+// Where the Dutch pattern is white, off the ears. The same as dutch_white in export.rs.
+fn dutch_white(share:f32,p:vec3f)->f32 {
+ let edge=0.016*(noise(p*31.)-0.5);
+ let t=clamp((p.x-0.66)/0.44,0.,1.);
+ let blaze=0.010+0.070*t*t*sqrt(t);
+ let back=0.63-0.15*smoothstep(1.14,1.32,p.y);
+ let front=1.065-0.10*max(p.y-1.15,0.);
+ let cheek=min(min(p.x-back,front-p.x),min(p.y-0.99-0.25*max(p.x-0.80,0.),abs(p.z)-blaze));
+ let less=1.-share;
+ let drawn=0.35*less*max(smoothstep(0.45,0.95,p.y),less*less*less);
+ let fore=min(p.x-0.20-0.06*(p.y-0.7)-drawn,-cheek-0.10*less);
+ let stop=min(min(p.x-scene.tips.w+0.21,0.24-p.y),0.20-p.x)-0.35*less;
+ return smoothstep(-0.010,0.010,max(fore,stop)+edge);
 }
 // Rows increase in height, columns follow the arc from sternum to flank.
 // The second plane tracks the combed hair and the original skin radius.
@@ -588,7 +613,7 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  // The lower haunch turns underneath the pelvis. Reduce pile here
  // before adding the comb map, leaving long fleece and feet intact.
  let haunch=(1.-smoothstep(-0.46,-0.13,p.x))*smoothstep(0.12,0.29,p.y)
-     *(1.-smoothstep(0.64,0.98,p.y))*(1.-clamp(scene.wool/0.32,0.,1.));
+     *(1.-smoothstep(0.64,0.98,p.y))*(1.-long_hair(p));
  let tuck=haunch*smoothstep(-0.25,0.65,-n.y);
  let torso=(1.-0.60*tuck)*(1.-0.88*tailShare)*(1.-smoothstep(0.54,0.89,p.x))*smoothstep(0.20,0.54,p.y)*(1.-smoothstep(1.00,1.30,p.y))
      *(1.-0.60*scene.loft*smoothstep(0.50,0.66,p.x)*smoothstep(0.92,1.02,p.y));
@@ -623,7 +648,7 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  let mapped=tangentOS*xy.x+down*xy.y+normal*sqrt(max(0.,1.-dot(xy,xy)));
  let coverage=winter*clamp(max(ear,max(field,max(torso,bib))),0.,1.);
  // The short, stiff basal fan follows the ear even when it is raised.
- let fleece=clamp(scene.wool/0.32,0.,1.)*smoothstep(0.09,0.23,length(groom))*(1.-anyEar)*haired;
+ let fleece=long_hair(p)*smoothstep(0.09,0.23,length(groom))*(1.-anyEar)*haired;
  let distal=haired*clamp(distal_fur(bind.x)*(1.-bind.z-extra.z-extra.w)+distal_fur(bind.y)*bind.z
      +distal_fur(extra.x)*extra.z+distal_fur(extra.y)*extra.w,0.,1.);
  // Keep the hair between the paws on the torso as the limbs move away.
@@ -646,8 +671,8 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  // Settle the free ends of short lower brisket fur in bind space. The same root
  // must retain its length and taper as the paws uncover it.
  var chestTip=0.;
- if gravityCard && scene.wool<0.32 {
-   chestTip=(1.-distal)*(1.-anyEar)*(1.-scene.wool/0.32)
+ if gravityCard && long_hair(p)<1. {
+   chestTip=(1.-distal)*(1.-anyEar)*(1.-long_hair(p))
        *smoothstep(-0.35,-0.04,p.x)*(1.-smoothstep(0.39,0.65,p.x))
        *smoothstep(0.085,0.21,p.y)*(1.-smoothstep(0.43,0.68,p.y));
  }
@@ -708,7 +733,7 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
    furOffset=mix(furOffset,groom,haired*tailShare);
    // On small bodies a normal millimetre pile spans much of the haunch.
    // Turn the free end back onto the coat instead of growing a long skirt.
-   let shortPile=1.-clamp(scene.wool/0.32,0.,1.);
+   let shortPile=1.-long_hair(p);
    let back=shortPile*(1.-anyEar)*(1.-distal)*(1.-tailShare)
        *(1.-smoothstep(0.34,0.66,p.x))*smoothstep(0.16,0.40,p.y);
    if chestTip>0. {
@@ -755,7 +780,10 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
        *(1.-smoothstep(0.09,0.12,abs(ocular.x)))*smoothstep(3.,4.,ocular.z);
    furOffset=mix(furOffset,groom,scene.lipDetail*lipEdge);
  }
- let position=at+select(vec3f(0.),lift,plantarBase || gravityCard || winterTuft)+vec3f(0.,0.,offset)+vec3f(0.018,0.038,0.)*flex+twitch*select(drive,closure,lid)+coatLength*(furOffset*layer+lag*layer*layer);
+ // The hair of a rex stands so dense that its ends make one even surface: the skin is drawn out most of
+ // the way to them, and only the last of each hair shows by itself.
+ let velvet=scene.paleEar.w*haired*(1.-distal)*(1.-anyEar)*smoothstep(1.0,2.0,eyeDistance)*select(0.,1.,ocular.z==0.)*select(1.,0.,shaft);
+ let position=at+velvet*0.72*coatLength*groom*(1.-layer)+select(vec3f(0.),lift,plantarBase || gravityCard || winterTuft)+vec3f(0.,0.,offset)+vec3f(0.018,0.038,0.)*flex+twitch*select(drive,closure,lid)+coatLength*(furOffset*layer+lag*layer*layer);
  var coatColor=c;
  if (scene.coat.x+scene.coat.y)>0. && instance<18u && (length(groom)>0. || ocular.z==2.5) {
  // Where the pale of the underside begins is the species' own (the fourth number of the pattern block, a float in its bits).
@@ -876,6 +904,14 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  let summerWeight=scene.summerColor.w*summerFraction;
  let winterWeight=scene.winterColor.w*(1.-summerFraction);
  coatColor=coatColor*(1.-summerWeight-winterWeight)+c*(summerWeight*scene.summerColor.rgb+winterWeight*scene.winterColor.rgb);
+ // Long hair holds its pigment thinly: a mane is paler than the face.
+ if scene.paleEar.z>0. && !shaft && anyEar<0.5 {
+   coatColor=mix(coatColor,c*vec3f(1.,0.93,0.83),(0.10+0.24*dot(coatColor,vec3f(0.299,0.587,0.114)))*scene.paleEar.z*smoothstep(0.08,0.50,mane_region(p)));
+ }
+ if scene.points[8].y>0. && scene.broken.y==0u && !shaft && anyEar<0.5 {
+   let onTail=max(select(0.,1.-bind.z,bind.x==18.),select(0.,bind.z,bind.y==18.));
+   coatColor=mix(coatColor,c*vec3f(0.99,0.98,0.95),dutch_white(scene.points[8].y,p)*(1.-onTail));
+ }
  if scene.broken.y!=0u && !shaft && anyEar<0.5 {
    let onTail=max(select(0.,1.-bind.z,bind.x==18.),select(0.,bind.z,bind.y==18.));
    coatColor=mix(c*vec3f(0.99,0.98,0.95),coatColor,broken_colour(scene.broken.x,p,onTail));
@@ -1081,8 +1117,8 @@ fn shade(i:V, weighted:bool)->vec4f {
  var tuftAlpha=1.;
  var veil=0.;
  var core=0.5;
- if weighted && scene.wool>0. && (i.mode==35u || i.softEdge!=0u) {
-   veil=clamp(scene.wool/0.32,0.,1.)*smoothstep(0.11,0.24,length(i.flow))
+ if weighted && max(scene.wool,scene.paleEar.z)>0. && (i.mode==35u || i.softEdge!=0u) {
+   veil=long_hair(i.point)*smoothstep(0.11,0.24,length(i.flow))
        *smoothstep(0.45,0.73,i.point.y)*smoothstep(0.24,0.78,i.layer);
    if veil>0. { core=lock_core(i.point); }
  }
@@ -1092,7 +1128,7 @@ fn shade(i:V, weighted:bool)->vec4f {
    let dir=normalize(i.flow+vec3f(0.,1e-6,0.));
    let samplePoint=i.point-dir*i.layer*0.022;
    plushTuft=noise(samplePoint*130.)*0.40+noise(samplePoint*420.)*0.60;
-   let wool=clamp(scene.wool/0.32,0.,1.)*smoothstep(0.09,0.23,length(i.flow));
+   let wool=long_hair(i.point)*smoothstep(0.09,0.23,length(i.flow));
    let outer=wool>0. && i.layer>0.5;
    if weighted!=outer || i.cardSide<=4.01 {discard;}
    let density=plushTuft-(0.31+0.46*i.layer-0.075*wool+0.12*(5.-i.cardSide));
@@ -1105,7 +1141,7 @@ fn shade(i:V, weighted:bool)->vec4f {
      // A sparse white tip should not appear as a solid pixel the instant
      // it clears the density threshold. Preserve the depth-tested inner nap.
      let back=smoothstep(0.29,0.55,i.point.y)*(1.-smoothstep(0.38,0.66,i.point.x));
-     let whitePile=scene.molt.w*(1.-i.summer)*(1.-clamp(scene.wool/0.32,0.,1.));
+     let whitePile=scene.molt.w*(1.-i.summer)*(1.-long_hair(i.point));
      tuftAlpha=1.-0.76*whitePile*back*smoothstep(0.5,0.94,i.layer)*(1.-smoothstep(0.,0.18,density));
    }
  }
@@ -1113,7 +1149,7 @@ fn shade(i:V, weighted:bool)->vec4f {
   // Taper the card and break its tip contour in rest space.
   let width=1.-select(0.88,0.50,i.softEdge==2u)*i.layer*i.layer;
   // On a pet's coat a card parts into fine hairs towards its tip instead of ending in one spike.
-  let parted=clamp(max(scene.paleTips,scene.paleEar.y),0.,1.)*(1.-clamp(scene.wool/0.32,0.,1.))*smoothstep(0.25,0.65,i.layer)*select(0.,1.,i.softEdge!=7u && i.eye.z>=0.);
+  let parted=clamp(max(scene.paleTips,scene.paleEar.y),0.,1.)*(1.-long_hair(i.point))*smoothstep(0.25,0.65,i.layer)*select(0.,1.,i.softEdge!=7u && i.eye.z>=0.);
   let hair=abs(2.*fract(1.5*i.cardSide+0.5)-1.);
   if parted>0. && hair<parted*(0.25+0.70*i.layer) {discard;}
   if abs(i.cardSide)>width || (i.softEdge!=7u && noise(i.point*230.)<0.48*i.layer*i.layer*i.layer) {discard;}
@@ -1347,7 +1383,7 @@ fn shade(i:V, weighted:bool)->vec4f {
    // rest coordinates so the dense undercoat is also present between cards.
    let p=i.point;
    // On the flanks the nap descends more steeply than along the spine.
-   let nap=(1.-clamp(scene.wool/0.32,0.,1.))*(1.-winterUnder);
+   let nap=(1.-long_hair(i.point))*(1.-winterUnder);
    let slope=0.25+nap*(0.28*smoothstep(0.09,0.28,abs(p.z))-0.10);
    let locks=vec3f(0.32*p.x, p.y-slope*p.x, abs(p.z)+0.15*p.x);
    let wave=noise(p*17.)*0.011;
@@ -1370,10 +1406,10 @@ fn shade(i:V, weighted:bool)->vec4f {
        scene.points[0].w*(1.-smoothstep(0.70,0.84,min(i.color.r,min(i.color.g,i.color.b)))));
    let q=vec3f(0.32*i.point.x,i.point.y-0.25*i.point.x,abs(i.point.z)+0.15*i.point.x);
    let flank=(1.-smoothstep(0.39,0.68,i.point.x))*smoothstep(0.25,0.55,i.point.y)
-       *(1.-clamp(scene.wool/0.32,0.,1.));
+       *(1.-long_hair(i.point));
    let speckle=flank*max(scene.molt.z,scene.molt.w*i.summer);
    let grain=q+speckle*vec3f(0.45*(i.point.x-0.53),-0.09*(i.point.x-0.53),0.);
-   color*=1.+pigment*(0.75*(noise(grain*88.)-0.5)+0.45*(noise(grain*245.)-0.5));
+   color*=1.+(1.-0.7*scene.paleEar.w)*pigment*(0.75*(noise(grain*88.)-0.5)+0.45*(noise(grain*245.)-0.5));
  }
  // Pale-tipped guard hairs over a darker ground: thin uneven streaks along the lay of the coat,
  // back over the trunk and down the flanks and the neck. They fade where they are narrower than
@@ -1393,7 +1429,7 @@ fn shade(i:V, weighted:bool)->vec4f {
  if scene.paleEar.y>0. && i.mode<18u && dot(i.flow,i.flow)>1e-9 && (i.eye.z==0. || i.eye.z==3.) {
    let p=i.point;
    let head=smoothstep(0.62,0.78,p.x)*smoothstep(0.92,1.04,p.y);
-   let tufts=scene.paleEar.y*(1.-clamp(scene.wool/0.32,0.,1.))*smoothstep(0.14,0.30,p.y)*(1.-0.45*head)*(1.-smoothstep(0.96,1.10,p.x)*smoothstep(0.86,0.96,p.y))
+   let tufts=scene.paleEar.y*(1.-long_hair(i.point))*smoothstep(0.14,0.30,p.y)*(1.-0.45*head)*(1.-smoothstep(0.96,1.10,p.x)*smoothstep(0.86,0.96,p.y))
        *max(smoothstep(1.1,1.9,length(vec2f((p.x-0.863)/0.128,(p.y-1.278)/0.102))),1.-smoothstep(0.05,0.09,abs(p.z)));
    let run=-0.80*p.x-0.60*p.y;
    let row=vec3f(guardAcross*23.,run*5.,(abs(p.z)+0.15*p.x)*19.);
@@ -1433,15 +1469,15 @@ fn shade(i:V, weighted:bool)->vec4f {
  }
  }
  var coverage=select(1.,pow(1.-clamp(abs(i.cardSide),0.,1.),select(1.65,0.75,i.softEdge==3u)),i.softEdge!=0u);
- if weighted && i.softEdge!=0u && scene.wool<0.32 {
+ if weighted && i.softEdge!=0u && long_hair(i.point)<1. {
    let back=(1.-smoothstep(0.36,0.66,i.point.x))*smoothstep(0.18,0.42,i.point.y)
-       *(1.-scene.wool/0.32)*(1.-i.coatMasks.y);
+       *(1.-long_hair(i.point))*(1.-i.coatMasks.y);
    let fine=smoothstep(0.10,0.26,length(i.flow));
    coverage*=1.-0.90*i.chestTip*smoothstep(0.32,0.96,i.layer);
    coverage*=1.-back*smoothstep(0.52,1.,i.layer)*(0.30+0.55*fine);
  }
- if i.softEdge!=0u && scene.wool>0. {
-   let wool=clamp(scene.wool/0.32,0.,1.)*smoothstep(0.10,0.24,length(i.flow));
+ if i.softEdge!=0u && max(scene.wool,scene.paleEar.z)>0. {
+   let wool=long_hair(i.point)*smoothstep(0.10,0.24,length(i.flow));
    coverage*=1.-wool*smoothstep(0.51,1.,i.layer);
    // Narrow the optical profile without changing card geometry or root density.
    let edge=clamp(abs(i.cardSide),0.,1.);

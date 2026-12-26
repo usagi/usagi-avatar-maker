@@ -151,9 +151,9 @@ mod tests {
     #[test]
     fn nap_keeps_feet_planted_and_wakes_in_the_live_pose() {
         let mixed = [
-            crate::species::mix(&[0, 0, 0, 0, 0, 1, 0, 0, 1]).unwrap(),
-            crate::species::mix(&[0, 0, 0, 0, 0, 0, 0, 1, 1]).unwrap(),
-            crate::species::mix(&[1; 9]).unwrap(),
+            crate::species::mix(&crate::species::row(&[0, 0, 0, 0, 0, 1, 0, 0, 1])).unwrap(),
+            crate::species::mix(&crate::species::row(&[0, 0, 0, 0, 0, 0, 0, 1, 1])).unwrap(),
+            crate::species::mix(&vec![1; crate::species::all().len()]).unwrap(),
         ];
         let all = crate::species::all();
         for m in all.iter().map(|s| &s.shape).chain(mixed.iter()) {

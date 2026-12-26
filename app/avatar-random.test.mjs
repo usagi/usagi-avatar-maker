@@ -1,6 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rollAvatar } from "./avatar-random.js";
+import { species } from "./species.js";
+import { createHash } from "node:crypto";
+
+test("the published draws give the same rabbits, bodies included", () => {
+  const all = createHash("sha256");
+  for (let version = 1; version <= 4; version++)
+    for (let seed = 0; seed < 3000; seed++) all.update(JSON.stringify(rollAvatar(seed, 0, version)));
+  // What the published 1.1.1 gives for the same seeds.
+  assert.equal(all.digest("hex"), "9d95837014c2fe1e5bee9d97f03d9217e94f7e30cf4a0a3180a1c87c2e265876");
+});
 
 test("released catalogs reproduce the saved 314159 examples", () => {
   for (const [version, id, weight] of [[1, "french-angora", 5], [2, "pentalagus-furnessi", 2]]) {
@@ -87,4 +97,16 @@ test("version 4 changes only the colours, and draws them from real coats", () =>
     }
   }
   assert.ok(coloured > 4000);
+});
+
+test("version 5 draws from all thirteen samples in the colours of version 4", () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 2000; seed++) {
+    const old = rollAvatar(seed, 0, 4), now = rollAvatar(seed, 0, 5);
+    now.bases.forEach(b => seen.add(b.id));
+    assert.deepEqual({...now, generation: old.generation, bases: old.bases}, old);
+  }
+  assert.equal(seen.size, 13);
+  assert.ok(rollAvatar(20, 0, 5).bases.every(b => b.version === species.find(s => s.id === b.id).version));
+  assert.throws(() => rollAvatar(1, 0, 6), RangeError);
 });

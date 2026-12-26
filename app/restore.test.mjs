@@ -45,7 +45,7 @@ test("a superseded shape stops its worker and never queues a snapshot",async t=>
 });
 test("all bases and independent head and ear shapes have distinct keys",()=>{
  const single=species.map(s=>proportions({...sample,bases:basis(s.id)}).join());
- assert.equal(new Set(single).size,9);
+ assert.equal(new Set(single).size,species.length);
  const r={...sample,schema:11,dewlapPercent:70,earBases:basis("holland-lop"),faceBases:basis("ochotona-princeps")};
  const key=proportions(r).join();
  for(const change of [{dewlapPercent:0},{earWidthPercent:108},{eyeSizePercent:90},{muzzleLengthPercent:98},{cheekWidthPercent:103},{earShape:"rounded"},{earBases:sample.bases},{faceBases:sample.bases}]){

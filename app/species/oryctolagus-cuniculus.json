@@ -1,0 +1,56 @@
+{
+  "id": "oryctolagus-cuniculus",
+  "key": "wild",
+  "version": 1,
+  "name": "アナウサギ",
+  "latin": "Oryctolagus cuniculus",
+  "kind": "wild",
+  "cite": "Handbook of the Mammals of the World 6",
+  "url": "https://zenodo.org/records/6628185",
+  "swatch": "#8a735c",
+  "size": {"scale": 0.84, "trunk": 0.8, "body_depth": 0.335, "chest_width": 0.235, "loin_height": 1.1568, "haunch": 1, "belly": 1, "tail": 0.115},
+  "limbs": {"build": "rabbit", "femur": 0.488, "hindfoot": 0.25, "toe_spacing": 0.052, "claw": 0.7, "mitten": 0.2},
+  "head": {
+    "family": {"hare": 0, "domestic": 1},
+    "skull_mm": 86.3, "skull_width_mm": 38.9,
+    "lip_detail": 1,
+    "sections": {
+      "domestic": {
+        "x": [0.603, 0.6621, 0.7256, 0.7893, 0.8494, 0.9047, 0.9554, 1.0033, 1.0485, 1.09, 1.1269, 1.158],
+        "top": [1.3782, 1.4055, 1.4268, 1.4341, 1.4291, 1.4204, 1.3981, 1.3645, 1.3298, 1.2942, 1.2601, 1.2278],
+        "bottom": [0.94, 0.94, 0.94, 0.94, 0.94, 0.94, 0.942, 0.95, 0.966, 0.974, 0.984, 1.002],
+        "half_width": [
+          [0.1216, 0.12, 0.1136, 0.108, 0.0848],
+          [0.1264, 0.1296, 0.136, 0.1328, 0.1],
+          [0.1258, 0.1474, 0.1602, 0.1474, 0.1041],
+          [0.1157, 0.1671, 0.1719, 0.1526, 0.1076],
+          [0.1179, 0.1793, 0.1777, 0.1567, 0.1195],
+          [0.1271, 0.1826, 0.1777, 0.1549, 0.1255],
+          [0.1289, 0.1817, 0.1751, 0.147, 0.1239],
+          [0.1262, 0.1699, 0.1632, 0.1295, 0.111],
+          [0.1241, 0.1516, 0.1447, 0.1154, 0.0827],
+          [0.1136, 0.1402, 0.1349, 0.1101, 0.0746],
+          [0.1049, 0.1307, 0.1251, 0.1012, 0.0663],
+          [0.0941, 0.1171, 0.1133, 0.0922, 0.0595]
+        ]
+      }
+    }
+  },
+  "eye": {"scale": 1.12, "whole": 1, "depth": 0.02, "forward": 6, "round": 0.5, "iris_value": 0.26, "iris_gold": 0, "lash_length": 0.012, "brow_vibrissae": 0},
+  "ear": {"length": 0.42, "width": 0.112, "tip_round": 0.6, "disc": 0, "side": 0, "roll": 0, "carriage": 0, "fold_ease": 0.21, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.8, "rim": 0},
+  "whiskers": {"length": 0.8, "dark": 0},
+  "posture": {"crouch": 0.74},
+  "coat": {
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "mane": 0, "velvet": 0, "pile_mm": 17, "breast_tuft": 0.2, "tip_band": 0, "pale_tips": 0, "tousle": 0.1, "cheek_nap": 0.02, "face_plush_mm": 2.5, "plantar_brush": 0, "sole_tint": 0, "pigment": 0, "dutch": 0, "ear_lining": [0.9, 0.8, 0.79], "lining_share": 0.7, "ticking": 0.9, "nape": [0.88, 0.6, 0.38], "nape_share": 0.9, "tail_top": [0.24, 0.2, 0.17], "tail_share": 0.9,
+    "special": [],
+    "brown_coat": {"back": [0.66, 0.57, 0.48], "flank": [0.78, 0.71, 0.63], "limb": [0.8, 0.69, 0.56], "cheek": [0.77, 0.7, 0.61], "muzzle": [0.7, 0.55, 0.41], "eye_ring": [1.2, 1.1, 0.96], "pale": 0.95, "limb_height": 0.6, "shoulder": [0.79, 0.67, 0.53], "shoulder_share": 0.3, "pale_from": 0.55, "pale_breast": 0.25, "pale_ear": 0, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.55, 0.4, 0.33], "nose_share": 0.4, "lip": [1.02, 0.94, 0.84], "lip_share": 0.5},
+    "coats": {
+      "winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},
+      "northern-summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},
+      "blue-winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-autumn": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},
+      "early-spring": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1}
+    }
+  }
+}

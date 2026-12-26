@@ -1,3 +1,4 @@
+//! Bake the Dutch pattern and a mane, whose long hair stays clear of the eye.
 //! Draw the guard hairs and tufts of a pet's coat into its colour, and keep the triangles of the ears short.
 //! Bake a named coat variety, solid or broken with white, with the same zones as the maker.
 //! Vary long wool reach and direction across atlas seams and trim
@@ -369,11 +370,15 @@ pub struct Points {
     pub iris: [f32; 3],
     pub iris_share: f32,
     pub pupil: [f32; 3],
+    /// How far the coat has the Dutch pattern (`dutch_white`). It is the sample's own, not the variety's.
+    pub dutch: f32,
+    /// How full a mane it wears, whose long hair is paler (`coat::mane_region`). Also the sample's own.
+    pub mane: f32,
 }
 impl Default for Points {
     fn default() -> Self {
         Self { under: [1.; 3], tick: 0., ear: [0.; 3], ear_share: 0., mask: [0.; 3], mask_share: 0., mask_reach: 0.3, tail: [0.; 3], tail_share: 0.,
-            inner: [0.; 3], inner_share: 0., tan: [0.; 3], nape_share: 0., border_share: 0., iris: [0.; 3], iris_share: 0., pupil: [0.017, 0.014, 0.012] }
+            inner: [0.; 3], inner_share: 0., tan: [0.; 3], nape_share: 0., border_share: 0., iris: [0.; 3], iris_share: 0., pupil: [0.017, 0.014, 0.012], dutch: 0., mane: 0. }
     }
 }
 impl Points {
@@ -381,13 +386,13 @@ impl Points {
     pub const NUMBERS: usize = 36;
     pub fn numbers(&self) -> [f32; Self::NUMBERS] {
         let rows = [(self.under, self.tick), (self.ear, self.ear_share), (self.mask, self.mask_share), (self.tail, self.tail_share), (self.inner, self.inner_share),
-            (self.tan, self.nape_share), (self.iris, self.iris_share), (self.pupil, self.mask_reach), ([self.border_share, 0., 0.], 0.)];
+            (self.tan, self.nape_share), (self.iris, self.iris_share), (self.pupil, self.mask_reach), ([self.border_share, self.dutch, self.mane], 0.)];
         std::array::from_fn(|i| if i % 4 == 3 { rows[i / 4].1 } else { rows[i / 4].0[i % 4] })
     }
     pub fn of(n: &[f32; Self::NUMBERS]) -> Self {
         let rgb = |k: usize| [n[4 * k], n[4 * k + 1], n[4 * k + 2]];
         Self { under: rgb(0), tick: n[3], ear: rgb(1), ear_share: n[7], mask: rgb(2), mask_share: n[11], tail: rgb(3), tail_share: n[15], inner: rgb(4), inner_share: n[19],
-            tan: rgb(5), nape_share: n[23], iris: rgb(6), iris_share: n[27], pupil: rgb(7), mask_reach: n[31], border_share: n[32] }
+            tan: rgb(5), nape_share: n[23], iris: rgb(6), iris_share: n[27], pupil: rgb(7), mask_reach: n[31], border_share: n[32], dutch: n[33], mane: n[34] }
     }
 }
 
@@ -539,11 +544,30 @@ fn marking(m: [f32; 9], p: Vec3, ear: f32, along: f32, toes: [f32; 2]) -> f32 {
     smoothstep(-0.018, 0.018, d + edge()) * smoothstep(0.64, 0.86, p.x) * smoothstep(0.94, 1.05, p.y)
 }
 
+/// Height of the line the movable patches turn around.
+pub(crate) const SPOT_AXIS: f32 = 0.64;
+/// The chart of the movable patches: along the body, and the angle around it from the spine.
+pub(crate) fn spot_frame(p: Vec3, axis: [f32; 4]) -> Vec2 {
+    let [_, _, hip, shoulder] = axis;
+    Vec2::new(0.56 + (p.x - shoulder) * 1.25 / (shoulder - hip), p.z.atan2(p.y - SPOT_AXIS))
+}
+/// The centre on that chart of a patch stored at these two controls.
+pub(crate) fn spot_centre(position: f32, arc: f32) -> Vec2 { Vec2::new(0.68 * position - 0.26, 2.15 * arc) }
+/// The controls that centre a patch on a point, or none where the coat takes no patch.
+pub(crate) fn spot_place(p: Vec3, axis: [f32; 4]) -> Option<[f32; 2]> {
+    let q = spot_frame(p, axis);
+    let place = [(q.x + 0.26) / 0.68, q.y / 2.15];
+    // The mask fades out toward the neck and the feet. Keep the centre where it is still full.
+    (q.x < 0.46 && p.y > 0.32 && place[1].abs() <= 1.).then(|| [place[0].clamp(-1., 1.), place[1]])
+}
+/// The radius of a patch of this size on the rabbit.
+pub(crate) fn spot_radius(size: f32, axis: [f32; 4]) -> f32 { size.abs() * 0.32 * (axis[3] - axis[2]) / 1.25 }
+
 // Signed pigment on the seated coat. The angular coordinate wraps over the spine,
 // so a patch can cross the midline without reappearing on the opposite flank.
-fn layout_mask(m: &[f32; 20], p: Vec3, axis: [f32; 4]) -> f32 {
-    let [ex, ey, hip, shoulder] = axis;
-    let x = 0.56 + (p.x - shoulder) * 1.25 / (shoulder - hip);
+pub(crate) fn layout_mask(m: &[f32; 20], p: Vec3, axis: [f32; 4]) -> f32 {
+    let [ex, ey, ..] = axis;
+    let Vec2 { x, y: arc } = spot_frame(p, axis);
     let edge = (noise(p * 23.) - 0.5) * 0.035;
     let mut mask = 0f32;
     let neck = x - 0.22 * (p.y - 0.78) + 0.065 * (1. - smoothstep(0.08, 0.37, p.z.abs()));
@@ -565,7 +589,6 @@ fn layout_mask(m: &[f32; 20], p: Vec3, axis: [f32; 4]) -> f32 {
         if w > 0. { mask = eye.signum() * w; }
     }
     if x < 0.56 && p.y > 0.24 {
-        let arc = p.z.atan2(p.y - 0.64);
         for spot in m[4..].chunks_exact(4) {
             let size = spot[2];
             if size == 0. { continue; }
@@ -593,6 +616,25 @@ fn broken_colour(seed: u32, p: Vec3, axis: [f32; 4], tail: f32) -> f32 {
     let field = noise(p * 2.7 + offset) + 0.13 * noise(p * 9. + offset) + 0.42 * (p.y - 0.86) - 0.55 * smoothstep(0.30, 0.62, p.x);
     let back = smoothstep(0.52, 0.57, field) * smoothstep(0.34, 0.46, p.y);
     head.max(back).max(tail)
+}
+
+/// Where the Dutch pattern is white, 0 to 1, off the ears: the blaze that widens to the muzzle, a
+/// full collar down to the forelegs, and the toes of the hind feet. The colour is a round patch
+/// from the forehead over the eye and the cheek to the nape, and the rear half of the body. A mix
+/// with a part of the pattern has less white, not a paler one: the collar draws forward from the
+/// back, the blaze narrows, and the forelegs are the last to lose it. The same as `dutch_white` in study.wgsl.
+fn dutch_white(share: f32, p: Vec3, hind_toe: f32) -> f32 {
+    let edge = 0.016 * (noise(p * 31.) - 0.5);
+    let t = ((p.x - 0.66) / 0.44).clamp(0., 1.);
+    let blaze = 0.010 + 0.070 * t * t * t.sqrt();
+    let back = 0.63 - 0.15 * smoothstep(1.14, 1.32, p.y);
+    let front = 1.065 - 0.10 * (p.y - 1.15).max(0.);
+    let patch = (p.x - back).min(front - p.x).min(p.y - 0.99 - 0.25 * (p.x - 0.80).max(0.)).min(p.z.abs() - blaze);
+    let less = 1. - share;
+    let draw = 0.35 * less * smoothstep(0.45, 0.95, p.y).max(less * less * less);
+    let fore = (p.x - 0.20 - 0.06 * (p.y - 0.7) - draw).min(-patch - 0.10 * less);
+    let stop = (p.x - hind_toe + 0.21).min(0.24 - p.y).min(0.20 - p.x) - 0.35 * less;
+    smoothstep(-0.010, 0.010, fore.max(stop) + edge)
 }
 
 /// What the coat reads at a point of the skin. Every field blends linearly
@@ -1035,6 +1077,12 @@ impl Follicle {
         let (warm, warm_share) = chosen(state.summer_colour, summer);
         let (cold, cold_share) = chosen(state.winter_colour, 1. - summer);
         coat = coat * (1. - warm_share - cold_share) + c * (warm + cold);
+        if state.points.mane > 0. && self.ear < 0.5 && self.coated > 0. {
+            coat = mix(coat, c * Vec3::new(1., 0.93, 0.83), (0.10 + 0.24 * coat.dot(Vec3::new(0.299, 0.587, 0.114))) * state.points.mane * smoothstep(0.08, 0.50, crate::coat::mane_region(p)));
+        }
+        if state.points.dutch > 0. && state.broken.is_none() && self.ear < 0.5 && self.coated > 0. {
+            coat = mix(coat, c * Vec3::new(0.99, 0.98, 0.95), dutch_white(state.points.dutch, p, frame.toes[1]) * (1. - self.tail));
+        }
         if let Some(seed) = state.broken {
             if self.ear < 0.5 && self.coated > 0. {
                 coat = mix(c * Vec3::new(0.99, 0.98, 0.95), coat, broken_colour(seed, p, frame.axis, self.tail));
@@ -1161,7 +1209,11 @@ pub struct Textures {
 
 impl ExportModel {
     pub(crate) fn wool_fraction(&self) -> f32 {
-        (self.morphology.trunk_wool / 0.32).clamp(0., 1.)
+        (self.morphology.trunk_wool / 0.32).clamp(0., 1.).max(self.morphology.mane_share())
+    }
+    /// The same at a point of the skin: a mane is long round the head only. As `long_hair` in study.wgsl.
+    fn wool_at(&self, p: Vec3) -> f32 {
+        (self.morphology.trunk_wool / 0.32).clamp(0., 1.).max(self.morphology.mane_share() * smoothstep(0.08, 0.50, crate::coat::mane_region(p)))
     }
 
     /// Draw the textures for one coat.
@@ -1193,7 +1245,10 @@ impl ExportModel {
                                 // clearance before lengthening or turning tips down.
                                 f.tip_room = smoothstep(1.05, 1.65, p.y.min(y) / self.fur_cap);
                             }
-                            f.fringe = 1. - smoothstep(0., 0.65, wool) * (1. - lid.min(clearance));
+                            // One material draws the whole coat, so its wide strands would cross the
+                            // eye of a maned rabbit too, though the hair there is short.
+                            let share = |wool| smoothstep(0., 0.65, wool);
+                            f.fringe = (1. - share(wool) * (1. - lid)).min(1. - share(self.wool_at(f.p)) * (1. - clearance));
                         }
                         if let Some(map) = &pigment { f.shoulder = map[i]; }
                         f
@@ -1220,11 +1275,14 @@ impl ExportModel {
             let (_, _, hip, knee) = &s.bones[s.index[6] as usize];
             [knee.y, hip.y]
         }) };
-        let (coat, twice) = finish(bake::draw(size, &corners, |f, w| rgb(at(&follicles, f, w).flecked(state, self.frame, self.atlases[0].texels_per_unit, hair))));
+        let (coat, twice) = finish(bake::draw(size, &corners, |f, w| {
+            let here = at(&follicles, f, w);
+            rgb(here.flecked(state, self.frame, self.atlases[0].texels_per_unit, Hair { wool: self.wool_at(here.p), ..hair }))
+        }));
         let (length, _) = finish(bake::draw(size, &corners, |f, w| {
             let here = at(&follicles, f, w);
             let base = self.fur_cap / (1. + TIP_GAIN * wool);
-            let length = tip_length(here.p, here.length(state), base, wool, here.fringe * here.tip_room);
+            let length = tip_length(here.p, here.length(state), base, self.wool_at(here.p), here.fringe * here.tip_room);
             let fringe = if wool > 0. { here.fringe } else { 1. };
             let v = (length / longest * 255. * fringe + 0.5) as u8;
             [v, v, v, 255]
@@ -1237,7 +1295,7 @@ impl ExportModel {
             // Charts are laid with v = u x axis, which makes that n x tangent.
             let tangent = (u - n * n.dot(u)).normalize_or_zero();
             let bitangent = n.cross(tangent);
-            let mut d = lock_direction(here.p, here.groom, n, wool);
+            let mut d = lock_direction(here.p, here.groom, n, self.wool_at(here.p));
             if here.tip_room < 1. && wool > 0. {
                 let original = here.groom.normalize_or(n);
                 d = original.lerp(d, here.tip_room).normalize_or(original);

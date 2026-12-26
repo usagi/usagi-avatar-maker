@@ -21,7 +21,7 @@ export function stageExtent(){
 // flight. The editor owns undo history. Captures, exports and partial geometry
 // operations first submit the design they depend on, in worker message order.
 // `lost` hears once when the GPU device is gone. Nothing is drawn after that.
-export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,lost=fail}){
+export async function startRenderer(canvas,module,{fail,save,camera,spots=()=>null,prepareSkin,lost=fail}){
  if(!canvas.transferControlToOffscreen || !globalThis.Worker)return null;
  const worker=new Worker(new URL("./render-worker.js",import.meta.url),{type:"module"});
  let serial=0,dead=false;
@@ -90,7 +90,7 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,
    const transition=cover;
 
    busy=true;
-   call("frame",[frame,!!camera()]).then(result=>{
+   call("frame",[frame,!!camera(),!!spots()]).then(result=>{
      busy=false;
      if(transition&&cover===transition){
        cover=null;
@@ -100,6 +100,7 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,
      ready=result.ready;
      settling=result.settling;
      if(result.matrix)camera()?.(result.matrix,frame.args[0],frame.args[1]);
+     spots()?.update(result.spots);
      pump();
    }).catch(error=>{discardCover();issue=error;fail(error)});
  }
@@ -208,6 +209,8 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,
    },
    film(done){return call("filmEnd",[done])},
    export_state(){submit();return call("export_state")},
+   // The coat under a point of the last picture, once the frames before it are drawn.
+   touch_coat(x,y){return call("touch_coat",[x,y])},
    changingBody(){return !!(queued||rebuilding||cover)},
    first_frame_done(){if(issue)throw issue;return ready},
    design_view(weights,width,rounded,shape,capture){

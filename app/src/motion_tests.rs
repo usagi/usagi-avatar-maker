@@ -17,9 +17,9 @@ fn check_amount(amount: f32) {
     let all = species::all();
     let mut cases: Vec<_> = all.iter().map(|s| s.shape.clone()).collect();
     for w in [
-        [0, 0, 0, 0, 0, 1, 0, 0, 1],
-        [0, 0, 0, 0, 1, 0, 0, 0, 1],
-        [1; 9],
+        species::row(&[0, 0, 0, 0, 0, 1, 0, 0, 1]),
+        species::row(&[0, 0, 0, 0, 1, 0, 0, 0, 1]),
+        vec![1; all.len()],
     ] {
         cases.push(species::mix(&w).unwrap())
     }

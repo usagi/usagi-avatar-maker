@@ -2,7 +2,7 @@
 // specimen. The fitting page keeps donor IDs locally until explicit adoption.
 // The two views use the same camera and season, including during page turns.
 import {species} from "./species.js";
-import {generator, RECIPE_SCHEMA} from "./avatar-data.js";
+import {generator, sample, RECIPE_SCHEMA} from "./avatar-data.js";
 
 export const entries = {
   "lepus-arcticus": {
@@ -66,11 +66,35 @@ export const entries = {
     find:"頬のすぐ上に、小さく丸い耳。耳の縁に沿った白っぽい毛を、顔を近くで見て探してみよう。",
     angle:"face", focus:"丸い耳の縁", part:"ear",
     cite:"米国国立公園局　Pikas at Rocky", url:"https://www.nps.gov/romo/learn/nature/pikas.htm"
+  },
+  "dutch": {
+    title:"白い襟と、くっきりした境目",
+    life:"白地に色の斑が決まった形で入る、小柄な家兎の品種。頬から耳までと、体の後ろ半分に色がのる。",
+    find:"横から、肩の後ろの境目をぐるりとたどろう。後ろ足のつま先にも、短い白い靴下がある。",
+    angle:"side", focus:"胴の境目", part:"coat"
+  },
+  "mini-rex": {
+    title:"立ち上がる、短いビロードの毛",
+    life:"短い毛がびっしりとまっすぐ立つ、小柄な家兎の品種。長い上毛が飛び出さず、手ざわりはビロードにたとえられる。",
+    find:"輪郭を見てみよう。ほかのうさぎのような毛先の乱れがなく、体の丸みがそのまま見える。",
+    angle:"side", focus:"毛の輪郭", part:"coat"
+  },
+  "lionhead": {
+    title:"顔のまわりに、小さなたてがみ",
+    life:"頬、額の上、うなじ、肩、胸の毛が長く伸びる、小柄な家兎の品種。体のほかの部分の毛は短い。",
+    find:"正面から、短い毛の顔と長い毛の境目を探そう。耳の間から立つ前髪も見どころ。",
+    angle:"front", focus:"たてがみ", part:"coat"
+  },
+  "oryctolagus-cuniculus": {
+    title:"飼いうさぎは、ここから始まった",
+    life:"家兎の祖先とされる野生種。乾いた柔らかい土に巣穴を掘り、近くの短い草を食べて暮らす。",
+    find:"横から、うなじの赤茶と背中のごま塩模様を見くらべよう。尾は上が暗く、下が白い。",
+    angle:"side", focus:"うなじの色", part:"coat"
   }
 };
 
 export function specimen(id, coat) {
-  return {schema:RECIPE_SCHEMA,generator,bases:[{id,weight:1,version:1}],coat,
+  return {schema:RECIPE_SCHEMA,generator,bases:[sample(id)],coat,
     earWidthPercent:100,earShape:"tapered",eyeSizePercent:100,muzzleLengthPercent:100,
     cheekWidthPercent:100,dewlapPercent:0,palette:{summer:null,winter:null},
     pattern:{version:1,enabled:false,seed:null}};

@@ -1,3 +1,4 @@
+//! Stop the slide where a short arm runs out, before the pad is dragged into the ear.
 //! Let a partly supported ear settle once after the paw lets go.
 //! Round a partially supported ear earlier and keep the fingers curled along its bow.
 //! Ear washing from a seated rise. The chin dips before the paws meet;
@@ -298,7 +299,10 @@ impl Skeleton {
                 let approach = (down + 0.5 * arch).min(1.) * (1. - stroke.slide);
                 let clearance_weight = ease(stroke.catch, 0., 0.8 - 0.3 * approach);
                 target += outward * push * clearance_weight;
-                // Reserve lateral reach as the fingers slide toward the tip.
+            }
+            // A short arm runs out before the tip of a long ear. Stop the slide
+            // there: a straightened arm would drag the pad into the blade.
+            if stroke.catch > 0. {
                 let arm = 9 + 6 * j;
                 let shoulder = p[1].transform_point3(b[arm].base);
                 let reach = b[arm..arm + 2]
@@ -307,8 +311,7 @@ impl Skeleton {
                     .sum::<f32>()
                     - 0.002;
                 let over = (target.distance(shoulder) - reach).max(0.);
-                target -= stroke_dir.normalize_or_zero() * over * contact_weight;
-
+                target -= stroke_dir.normalize_or_zero() * over * ease(stroke.catch, 0., 0.8);
             }
             self.wash_arm(p, j, target, finger, gather, roll, curl, open);
         }

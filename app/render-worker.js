@@ -44,11 +44,12 @@ async function run({op,args}){
  case "frame":{
    const settling=draw(args[0]);
    const matrix=args[1]?view.view_projection():null;
+   const spots=args[2]?view.spot_rings():null;
    if(queue)await queue.onSubmittedWorkDone();
    // wgpu publishes its completion flag on a separate promise turn. A
    // paused first frame must complete even without another draw request.
    while(!view.first_frame_done())await new Promise(resolve=>setTimeout(resolve,4));
-   return {settling,matrix,ready:true};
+   return {settling,matrix,spots,ready:true};
  }
  case "photo":
    draw(args[0]);
@@ -81,6 +82,7 @@ async function run({op,args}){
    target.getContext("2d").drawImage(canvas,sx,sy,side,side,0,0,512,512);
    return target.convertToBlob({type:"image/png"});
  }
+ case "touch_coat":return view.touch_coat(...args);
  case "needs_skin":return view.needs_skin(args[0]);
  case "install_skin":{
    const [row,bytes,capture]=args;

@@ -171,10 +171,10 @@ mod tests {
     #[test]
     fn mixed_faces_and_dewlaps_reach_the_rim() {
         for (weights, fold) in [
-            ([0, 0, 0, 0, 0, 1, 0, 0, 1], 0.5),
-            ([0, 0, 0, 0, 1, 0, 0, 0, 1], 1.0),
-            ([1; 9], 0.5),
-            ([0, 0, 0, 0, 0, 0, 0, 1, 0], 1.0),
+            (crate::species::row(&[0, 0, 0, 0, 0, 1, 0, 0, 1]), 0.5),
+            (crate::species::row(&[0, 0, 0, 0, 1, 0, 0, 0, 1]), 1.0),
+            (vec![1; crate::species::all().len()], 0.5),
+            (crate::species::row(&[0, 0, 0, 0, 0, 0, 0, 1, 0]), 1.0),
         ] {
             let mut m = crate::species::mix(&weights).unwrap();
             m.dewlap = fold;

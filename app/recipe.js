@@ -10,6 +10,7 @@
 // Replay the original dice version. Later local edits are saved as resolved traits.
 import {rollAvatar, ROLL_VERSION} from "./avatar-random.js";
 import {usageTerms} from "./avatar-terms.js";
+import {species} from "./species.js";
 import {MARKS, plainMarks, bases, kindOf, coatIds, generator, readRecipe, readWeights, readAvatar, makeAvatar, encodeAvatar, decodeAvatar, shareUrl, codeFromHash, designWeights, designBases, updateSchema} from "./avatar-data.js";
 export {bases};
 
@@ -46,7 +47,7 @@ export function mountRecipe(panel, currentChoice, currentWidth, currentShape, pa
   });
   document.querySelector("#season").addEventListener("change", clearHistory);
   const cards = panel.querySelector("#presetCards");
-  for (const [i, [id, name]] of bases.entries()) {
+  for (const [i, {id, name}] of species.entries()) {
     const card = document.createElement("button");
     const kind = document.createElement("small");
     kind.textContent = kindOf(id);

@@ -160,6 +160,9 @@ pub struct Morphology {
     /// How far the ear hangs: 0 stands, 1 is the ear of a lop, which folds outward just above
     /// the scalp and hangs beside the cheek with its opening toward the head (`hang`).
     pub ear_carriage: f32,
+    /// Length of blade over which a hanging ear moves out to clear the cheek, in model units. A
+    /// short one takes the root away from the temple at once. Counts only as far as an ear hangs.
+    pub ear_fold_ease: f32,
     pub iris_value: f32,
     pub iris_gold: f32,
     /// Strength of the brown left on the brow and the nose in the white winter coat.
@@ -210,6 +213,12 @@ pub struct Morphology {
     /// facial grooming. Separate from the head shape (`head_weights`).
     pub winter_coat: f32,
     pub trunk_wool: f32,
+    /// Length of the long hair round the head of a maned rabbit in model units: on the cheeks, the upper
+    /// forehead, the nape, the shoulders and the breast (`coat::mane_region`). 0 for no mane.
+    pub mane: f32,
+    /// How far the coat is a rex's, 0 to 1: hair of one length that stands nearly upright over the
+    /// whole body, with no guard hairs reaching past it.
+    pub velvet: f32,
     /// Length of the coat's pile on the trunk in millimetres (the underfur a hand sinks into;
     /// guard hairs reach past it). All of the coat is groomed for an animal whose pile is 19 mm
     /// at one model unit to 200 mm, and is lengthened or shortened by this in proportion: hair
@@ -307,7 +316,15 @@ impl Limbs {
         }
     }
 }
+/// The mane that counts as a full one, in model units.
+pub const FULL_MANE: f32 = 0.30;
+
 impl Morphology {
+    /// Whether any of the coat is long hair, which is drawn as fleece.
+    pub fn long_hair(&self) -> bool { self.trunk_wool > 0. || self.mane > 0. }
+    /// How far the mane is a full one, 0 to 1.
+    pub fn mane_share(&self) -> f32 { (self.mane / FULL_MANE).min(1.) }
+
     // Every value is the mean of the entries by weight, so nothing switches as one entry
     // overtakes another. Entries use canonical base-ID order: sums are taken in that order.
     pub fn weighted(bases: &[(Self, u32)]) -> Option<Self> {
@@ -356,6 +373,12 @@ impl Morphology {
             ear_rim: mean(|m| f64::from(m.ear_rim)) as f32,
             ear_roll: mean(|m| f64::from(m.ear_roll)) as f32,
             ear_carriage: mean(|m| f64::from(m.ear_carriage)) as f32,
+            ear_fold_ease: {
+                // Of the samples whose ears hang, by how far each does: the others have no fold.
+                let hanging = mean(|m| f64::from(m.ear_carriage));
+                if hanging > 0. { (mean(|m| f64::from(m.ear_carriage) * f64::from(m.ear_fold_ease)) / hanging) as f32 }
+                else { mean(|m| f64::from(m.ear_fold_ease)) as f32 }
+            },
             iris_value: mean(|m| f64::from(m.iris_value)) as f32,
             iris_gold: mean(|m| f64::from(m.iris_gold)) as f32,
             face_marks: mean(|m| f64::from(m.face_marks)) as f32,
@@ -368,6 +391,8 @@ impl Morphology {
             whisker_length: mean(|m| f64::from(m.whisker_length)) as f32,
             whisker_dark: mean(|m| f64::from(m.whisker_dark)) as f32,
             trunk_wool: mean(|m| f64::from(m.trunk_wool)) as f32,
+            mane: mean(|m| f64::from(m.mane)) as f32,
+            velvet: mean(|m| f64::from(m.velvet)) as f32,
             pile_mm: mean(|m| f64::from(m.pile_mm)) as f32,
             dewlap: mean(|m| f64::from(m.dewlap)) as f32,
             cheek_nap: mean(|m| f64::from(m.cheek_nap)) as f32,
@@ -2989,7 +3014,7 @@ fn hang(vertices: &mut [Vertex], built: &[f32], m: &Morphology) {
             walked.push(walked[k - 1] + turn(middle) * (straight[k] - straight[k - 1]));
         }
         // Ease cheek clearance down the cheek: the root stays against the temple, behind the eye.
-        let bent: Vec<Vec3> = walked.iter().zip(&heights).map(|(&p, &y)| { let t = ((y - FOLD_FROM) / 0.21).clamp(0., 1.); p + run * t * t * (3. - 2. * t) }).collect();
+        let bent: Vec<Vec3> = walked.iter().zip(&heights).map(|(&p, &y)| { let t = ((y - FOLD_FROM) / m.ear_fold_ease).clamp(0., 1.); p + run * t * t * (3. - 2. * t) }).collect();
         for (v, &y) in vertices.iter_mut().zip(built) {
             if v.p[2] * side < 0. { continue; }
             let k = heights.partition_point(|&h| h <= y).clamp(1, STEPS);

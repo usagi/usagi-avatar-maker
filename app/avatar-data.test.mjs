@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { species } from "./species.js";
-import { plainMarks, CODE_LIMIT, codeFromHash, decodeAvatar, encodeAvatar, makeAvatar, readAvatar, readRecipe, shareUrl } from "./avatar-data.js";
+import { bases, designWeights, hasFormer, renew, normalRecipe, plainMarks, CODE_LIMIT, codeFromHash, decodeAvatar, encodeAvatar, makeAvatar, readAvatar, readRecipe, shareUrl } from "./avatar-data.js";
 
 const example = JSON.parse(readFileSync(new URL("./examples/trio.usagi.json", import.meta.url), "utf8"));
 const recipe = example.recipe;
@@ -10,9 +9,9 @@ const recipe = example.recipe;
 test("the bundled example is valid avatar data", () => {
   const avatar = readAvatar(example);
   assert.deepEqual(avatar, example);
-  // One weight for each species of the catalogue, in its order; the example mixes three of them.
+  // One weight for each row of the catalogue, in its order; the example mixes three of them.
   const mixed = {"lepus-timidus": 3, "french-angora": 1, "pentalagus-furnessi": 2};
-  assert.deepEqual(readRecipe(recipe).weights, species.map((s) => mixed[s.id] ?? 0));
+  assert.deepEqual(readRecipe(recipe).weights, bases.map((s) => mixed[s.id] ?? 0));
 });
 
 test("a link round-trips the avatar and fits a 2,000 character post", async () => {
@@ -49,9 +48,11 @@ test("invalid data is refused", async () => {
     {...example, recipe: {...recipe, earWidthPercent: 200}}, {...example, recipe: {...recipe, eyeSizePercent: 69}},
     {...example, recipe: {...recipe, palette: {summer: "red", winter: null}}}, {...example, recipe: {...recipe, coat: "rainbow"}},
     {...example, recipe: {...recipe, bases: []}}, {...example, recipe: {...recipe, bases: [{id: "cat", version: 1, weight: 1}]}},
+    {...example, recipe: {...recipe, bases: [{id: "holland-lop", version: 3, weight: 1}]}}, {...example, recipe: {...recipe, bases: [{id: "dutch", version: 2, weight: 1}]}},
+    {...example, recipe: {...recipe, bases: [{id: "holland-lop", version: 1, weight: 1}, {id: "holland-lop", version: 2, weight: 1}]}},
     {...example, recipe: {...recipe, bases: [recipe.bases[0], recipe.bases[0]]}},
     {...example, recipe: {...recipe, pattern: {version: 1, enabled: true, seed: null}}},
-    {...example, recipe: {...recipe, generation: {version: 5, seed: 1, earRevision: 0}}}
+    {...example, recipe: {...recipe, generation: {version: 6, seed: 1, earRevision: 0}}}
   ]) assert.throws(() => readAvatar(bad), undefined, JSON.stringify(bad)?.slice(0, 80));
   const code = await encodeAvatar(example);
   for (const bad of ["", "U1.", "U2." + code.slice(3), code.slice(0, -6), code + "!", "U1." + "A".repeat(CODE_LIMIT), 5, null])
@@ -150,4 +151,26 @@ test("a named coat colour travels with the recipe", async () => {
     assert.throws(() => readRecipe({...plain, schema: 13, variety}));
   assert.throws(() => readRecipe({...plain, schema: 13}));
   assert.throws(() => readRecipe({...plain, variety: {id: "orange", version: 1, broken: null}}));
+});
+
+test("a link made by 1.1.1 keeps its bodies until they are renewed", async () => {
+  // Written by the published 1.1.1: a lop and mountain hare mix with dwarf ears and a lop face.
+  const code = "U1.hZHNTiMxEITfpfbqoJmABOsj5z2sFGn3gDg0diW28HhG_iFKojksb8Kz8SJoJstfJMSxW191dVcfsO5TJwUaNcvGn8mDFElQeGDKvo_QrUKUjtB4fnx8_vcEBanF9QkaUDB9LGLKsShMXf7zqkR71kDByg562Vy1S4VE4wdCH5CNYyfQbauwYWSSMo90krjIpdrdooXCnWRm6JsDvIVG4FDzovjO25pPttzSb1yBbkf1n3Z9CBLtIvTDF-z5eKtASdefbSKLY5q1ditp_aXTrcJaDE_k3_vOStPPwW99LJwip6S_3hb3m8kwTtQUGSWtnEyhIfU1WtoJ3XHl93wnmwuFru73gb8YNx9m_LxUMI68PxndnCtYboMMb71lozBIYCnHD9WuY4KONQT1uqXGD9NcyQUxvv1tPu5IDVIKU5zkH89mlLtAC72WkKmQORWTZBzHFw";
+  const {recipe} = await decodeAvatar(code);
+  assert.deepEqual([recipe.bases, recipe.earBases, recipe.faceBases].map(row => row.map(b => [b.id, b.version, b.weight])).map(row => row.sort()),
+    [[["holland-lop", 1, 3], ["lepus-timidus", 1, 1]], [["netherland-dwarf", 1, 1]], [["holland-lop", 1, 1]]]);
+  const at = (id, version) => bases.findIndex(b => b.id === id && b.version === version), n = bases.length;
+  const row = designWeights(readRecipe(recipe));
+  assert.deepEqual([row[at("holland-lop", 1)], row[at("holland-lop", 2)], row[n + at("netherland-dwarf", 1)]], [3, 0, 1]);
+  assert.equal(await encodeAvatar(await decodeAvatar(code)), code);
+  assert.ok(hasFormer(recipe));
+  const now = structuredClone(recipe);
+  renew(now);
+  assert.ok(!hasFormer(now));
+  assert.deepEqual(now, normalRecipe(now));
+  assert.deepEqual(now.bases.map(b => b.weight), recipe.bases.map(b => b.weight));
+  assert.equal(designWeights(readRecipe(now))[at("holland-lop", 2)], 3);
+  // Nothing but the versions changed.
+  const plain = r => JSON.stringify(r).replace(/"version":2,"weight"/g, '"version":1,"weight"');
+  assert.equal(plain(now), plain(recipe));
 });

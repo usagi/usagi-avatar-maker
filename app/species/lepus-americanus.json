@@ -1,6 +1,7 @@
 {
   "id": "lepus-americanus",
   "key": "snowshoe",
+  "version": 1,
   "name": "カンジキウサギ",
   "latin": "Lepus americanus",
   "kind": "wild",
@@ -35,11 +36,11 @@
     }
   },
   "eye": {"scale": 1, "whole": 0, "depth": 0, "forward": 0, "round": 0.58, "iris_value": 0.73, "iris_gold": 0.25, "lash_length": 0.017, "brow_vibrissae": 2},
-  "ear": {"length": 0.36666667, "width": 0.102, "tip_round": 0, "disc": 0, "side": 0, "roll": 1, "carriage": 0, "tip_pigment": 1, "tip_start": 0.86, "front_contrast": 0, "flesh": 0.85, "rim": 0},
+  "ear": {"length": 0.36666667, "width": 0.102, "tip_round": 0, "disc": 0, "side": 0, "roll": 1, "carriage": 0, "fold_ease": 0.21, "tip_pigment": 1, "tip_start": 0.86, "front_contrast": 0, "flesh": 0.85, "rim": 0},
   "whiskers": {"length": 1, "dark": 0},
   "posture": {"crouch": 0.55},
   "coat": {
-    "winter_white": 1, "face_marks": 1, "trunk_wool": 0, "pile_mm": 17.1, "breast_tuft": 1, "tip_band": 0, "pale_tips": 0, "tousle": 0, "cheek_nap": 0, "face_plush_mm": 0, "plantar_brush": 1.7, "sole_tint": 0.85, "pigment": 0,
+    "winter_white": 1, "face_marks": 1, "trunk_wool": 0, "mane": 0, "velvet": 0, "pile_mm": 17.1, "breast_tuft": 1, "tip_band": 0, "pale_tips": 0, "tousle": 0, "cheek_nap": 0, "face_plush_mm": 0, "plantar_brush": 1.7, "sole_tint": 0.85, "pigment": 0, "dutch": 0, "ear_lining": [0, 0, 0], "lining_share": 0, "ticking": 0, "nape": [0, 0, 0], "nape_share": 0, "tail_top": [0, 0, 0], "tail_share": 0,
     "special": ["early-autumn", "early-spring"],
     "brown_coat": {"back": [0.42, 0.34, 0.27], "flank": [0.42, 0.39, 0.36], "limb": [0.59, 0.49, 0.39], "cheek": [0.44, 0.4, 0.36], "muzzle": [0.57, 0.41, 0.26], "eye_ring": [0.94, 0.88, 0.8], "pale": 1, "limb_height": 1, "shoulder": [0.42, 0.39, 0.36], "shoulder_share": 0, "pale_from": 0.15, "pale_breast": 1, "pale_ear": 1, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.57, 0.41, 0.26], "nose_share": 0, "lip": [0.57, 0.41, 0.26], "lip_share": 0},
     "coats": {

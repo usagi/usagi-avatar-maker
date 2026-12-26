@@ -10,12 +10,14 @@
 // Album visits use the same reversible identity change as receiving a rabbit.
 import { mountGuide, specimen, backColours } from "./field-guide.js";
 import { mountAlbum } from "./album.js";
+import { mountSpotHandles } from "./spot-handles.js";
 // The studio holds the last captured PNG for a second download without rendering again.
 // Flush pending edits on departure. File and link trials never replace the local draft.
 // Dragging shape controls previews absolute ratios. Only change commits a recipe.
 // The front-facing marking guide and precision sliders edit the same pigments.
 // Candidate pictures capture the submitted frame asynchronously on the rendering thread.
 // The body picker edits one patch at a time without changing the other three.
+// Patches are put down and dragged on the rabbit (spot-handles.js); the sliders stay for fine work.
 // Local markings are signed coverage on the animal’s own left and right.
 // Preview actions run on the live rig and never change the saved design.
 // The atelier: the screen on which a rabbit is made.
@@ -34,7 +36,7 @@ import { mountAlbum } from "./album.js";
 // arrives from a roll, a file, a link or a step back shows the same way as one made by hand.
 // The rabbit being made is kept on this device (localStorage) and comes back on the next visit.
 import { varyPart } from "./avatar-random.js";
-import { updateSchema, makeVariety, VARIETY_SCHEMA, MARKS, markMin, plainMarks, bases, kindOf, normalRecipe, readWeights } from "./avatar-data.js";
+import { updateSchema, makeVariety, VARIETY_SCHEMA, MARKS, markMin, plainMarks, sample, hasFormer, renew, kindOf, normalRecipe, readWeights } from "./avatar-data.js";
 import { species, varieties } from "./species.js";
 
 /** A sample's share of the mix goes from 1 (few) to this (many). */
@@ -169,12 +171,12 @@ function icon(id) {
 
 /** The mix as the sheet shows it: the samples in the mix with their shares, in catalogue order. */
 export function sharesOf(recipe) {
-  return bases.map(([id, name]) => ({ id, name, share: recipe.bases.find(b => b.id === id)?.weight ?? 0 })).filter(entry => entry.share);
+  return species.map(({id, name}) => ({ id, name, share: recipe.bases.find(b => b.id === id)?.weight ?? 0 })).filter(entry => entry.share);
 }
 /** Put a sample into the mix or take it out; the last one stays. Returns whether anything changed. */
 export function toggleSample(recipe, id) {
   const at = recipe.bases.findIndex(b => b.id === id);
-  if (at < 0) recipe.bases.push({ id, version: 1, weight: 1 });
+  if (at < 0) recipe.bases.push(sample(id));
   else if (recipe.bases.length > 1) recipe.bases.splice(at, 1);
   else return false;
   reconcileSeason(recipe);
@@ -183,8 +185,9 @@ export function toggleSample(recipe, id) {
 
 /** Keep colours, markings, facial edits and independent parts while browsing. */
 export function chooseBody(recipe, id) {
-  if (recipe.bases.length === 1 && recipe.bases[0].id === id) return false;
-  recipe.bases = [{id, version:1, weight:1}];
+  const next = sample(id), now = recipe.bases;
+  if (now.length === 1 && now[0].id === id && now[0].version === next.version) return false;
+  recipe.bases = [next];
   reconcileSeason(recipe);
   return true;
 }
@@ -371,7 +374,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     modeNote.textContent=mixing ? "見本で追加・解除。目盛りで割合を変えられます。" :
       "見本を選んでみよう。自分でつけた色や模様は残ります。";
   }
-  const cards = bases.map(([id, name], index) => {
+  const cards = species.map(({id, name}, index) => {
     const toggle = h("button", { type: "button", class: "pick", onclick: () => {
       if (!mixing) {
         const current=recipe.currentRecipe();
@@ -421,7 +424,13 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     said.replaceChildren("次は、好きな色を探そう。",nextColour);
     nextColour.focus({preventScroll:true});
   }},"呼んでみる");
-  const samples = [explore, selector, modeNote,
+  // A rabbit made before a sample changed keeps its body until its owner asks for the new one.
+  const formerBox = h("div", {class:"former"}, h("p", {}, "前の版で作った体を、そのまま残しています。"),
+    h("button", {type:"button", class:"btn small", onclick:() => {
+      edit(renew);
+      if (!said.textContent) said.textContent = "新しい体になりました。「一つ戻す」で前の体に戻せます。";
+    }}, "新しい体で会う"));
+  const samples = [explore, formerBox, selector, modeNote,
     h("div", { class: "cards" }, ...cards.map(card => card.box)), mixBar, legend, mixHelp];
 
   // 2 Shape. Preview while dragging. Regenerate once on release.
@@ -575,23 +584,63 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
   const spotGroup = i => markControls.slice(13+i*4,17+i*4);
   const spots = [0,1,2,3].map(i => {
     const box = h("div", {hidden:i!==0}, ...spotGroup(i).map(c=>c.row));
-    const tab = h("button", {type:"button","aria-pressed":String(i===0),onclick:()=>{
-      for (const s of spots) {
-        s.box.hidden = s.box !== box;
-        s.tab.setAttribute("aria-pressed",String(s.box === box));
-      }
-    }}, "斑 " + (i+1));
+    const tab = h("button", {type:"button","aria-pressed":String(i===0),onclick:()=>chooseSpot(i)}, "斑 " + (i+1));
     return {box, tab};
   });
+  const chosenSpot = () => spots.findIndex(s => !s.box.hidden);
+  function chooseSpot(i) {
+    spots.forEach((s, k) => {
+      s.box.hidden = k !== i;
+      s.tab.setAttribute("aria-pressed", String(k === i));
+    });
+    handles.choose(i);
+    showSpot();
+  }
+  const spotSize = i => recipe.currentRecipe().pattern.marks?.["size"+(i+1)] ?? 0;
   const colourSpot = sign => {
-    const key = "size" + (1 + spots.findIndex(s => !s.box.hidden));
+    const key = "size" + (1 + chosenSpot());
     const size = recipe.currentRecipe().pattern.marks?.[key];
     setMarks({[key]: sign * (Math.abs(size ?? 0) || 38)});
   };
   const resetSpot = () => {
-    const i = spots.findIndex(s => !s.box.hidden);
+    const i = chosenSpot();
     setMarks(Object.fromEntries(spotGroup(i).map(c=>[c.key,0])));
   };
+  // The colour the next tap puts down, and what the chosen patch is.
+  let spotInk = -1;
+  const spotInks = [[-1,"黒を置く"],[1,"白を置く"]].map(([sign,label]) =>
+    h("button",{type:"button","aria-pressed":String(sign===spotInk),onclick:event=>{
+      spotInk = sign;
+      for(const b of spotInks) b.setAttribute("aria-pressed",String(b===event.currentTarget));
+    }},label));
+  const spotColours = [[-1,"黒"],[1,"白"]].map(([sign,label]) => ({sign,button:h("button",{type:"button",onclick:()=>colourSpot(sign)},label)}));
+  const eraseSpot = h("button",{type:"button",onclick:resetSpot},"消す");
+  const spotCount = h("b",{});
+  function showSpot() {
+    const size = spotSize(chosenSpot());
+    for(const {sign,button} of spotColours) button.setAttribute("aria-pressed",String(sign===Math.sign(size)));
+    eraseSpot.disabled = !size;
+    spotCount.textContent = [0,1,2,3].filter(spotSize).length + " / 4";
+  }
+  const spotSay = h("p",{class:"spot-say",role:"status",hidden:true});
+  let spotSaid = 0;
+  const saySpot = text => {
+    spotSay.textContent = text;
+    spotSay.hidden = false;
+    clearTimeout(spotSaid);
+    spotSaid = setTimeout(()=>{spotSay.hidden=true},3600);
+  };
+  const handles = mountSpotHandles({canvas:stage.querySelector("canvas"),touch:(x,y)=>look.touchCoat?.(x,y),size:spotSize,
+    wanted:()=>!spotSheet.hidden&&spotSheet.offsetParent!==null&&!viewing.open,select:chooseSpot,
+    place(i,[position,arc]) {
+      setMarks({["position"+(i+1)]:position,["arc"+(i+1)]:arc,["size"+(i+1)]:spotInk*28,["stretch"+(i+1)]:0});
+      chooseSpot(i);
+    },
+    move:(i,[position,arc],first)=>setMarks({["position"+(i+1)]:position,["arc"+(i+1)]:arc},first),
+    resize:(i,size,first)=>setMarks({["size"+(i+1)]:size},first),
+    refuse:why=>saySpot(why==="full"?"斑は4個までです。輪を引いて動かすか、どれかを消してください。":"斑を置けるのは背・脇・腰です。ほかの場所は「耳先」「足先」などで。")});
+  stage.querySelector("canvas").after(spotSay);
+  look.followSpots?.(handles);
   const markSheets = [
     ["顔の白斑", 0, 3, "左右はうさぎから見た向きです。", [
       chooseMark("鼻先", {width:48, height:0, shift:0}),
@@ -605,23 +654,27 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       chooseMark("白い胸",{bib:68,collar:0}), chooseMark("白い襟と胸",{bib:86,collar:72})]],
     ["目元",11,13,"うさぎの左右それぞれ、中央から黒か白に広げます。",[
       chooseMark("黒い目元",{eyeL:-40,eyeR:-40}), chooseMark("白い目元",{eyeL:38,eyeR:38})]],
-    ["背と脇",13,29,"斑を選んで黒か白を指定。左右はうさぎから見た向きで、中央が背筋です。",[
+    ["背と脇",13,29,"体をタップすると斑を置けます。輪を引くと動き、輪の丸で大きさが変わります。輪の外を引くと、うさぎが回ります。",[
+      ...spotInks,
       chooseMark("背筋と脇斑",{position1:0,arc1:0,size1:-14,stretch1:100,
         position2:-49,arc2:64,size2:-34,stretch2:6,position3:9,arc3:31,size3:-19,stretch3:0,
-        position4:-28,arc4:-59,size4:-43,stretch4:5}),
-      h("button",{type:"button",onclick:()=>colourSpot(-1)},"黒"),
-      h("button",{type:"button",onclick:()=>colourSpot(1)},"白"),
-      h("button",{type:"button",onclick:resetSpot},"消す")]],
+        position4:-28,arc4:-59,size4:-43,stretch4:5})]],
   ].map(([name, start, end, note, buttons], index) => {
     const reset = Object.fromEntries(Object.entries(plainMarks(3)).slice(start, end));
     const box = h("div", {hidden: index !== 0}, h("div", {class:"chips"}, ...buttons, chooseMark(start === 13 ? "全斑を消す" : "この部分を戻す", reset)),
-      ...(start === 13 ? [h("div",{class:"chips"},...spots.map(s=>s.tab)),...spots.map(s=>s.box)]
+      ...(start === 13 ? [h("div",{class:"chips chosen-spot",role:"group","aria-label":"えらんだ斑"},h("span",{},"えらんだ斑"),
+          ...spotColours.map(c=>c.button),eraseSpot,h("small",{},h("span",{},"置いた斑")," ",spotCount)),
+        h("details",{class:"spot-fine"},h("summary",{},"つまみで細かく調整"),
+          h("div",{class:"chips"},...spots.map(s=>s.tab)),...spots.map(s=>s.box),
+          h("p",{class:"note"},"左右はうさぎから見た向きで、中央が背筋です。"))]
         : markControls.slice(start, end).map(c => c.row)), h("p", {class:"note"}, note));
     const button = h("button", {type:"button", "aria-pressed": String(index === 0), onclick: () => {
       for (const s of markSheets) { s.box.hidden = s.box !== box; s.button.setAttribute("aria-pressed", String(s.box === box)); }
+      look.redraw?.();
     }}, name);
     return {button, box};
   });
+  const spotSheet = markSheets.at(-1).box;
   // Facing the rabbit, its right is on our left. A tap edits just one
   // signed mark. Keep the user's chosen strength when switching pigments.
   let ink = 1;
@@ -1197,7 +1250,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
         mixing = false;
         showMode();
         const {bases} = recipe.currentRecipe();
-        if (bases.length !== 1 || bases[0].id !== s.id) edit(r => chooseBody(r, s.id));
+        if (bases.length !== 1 || bases[0].id !== s.id || bases[0].version !== s.version) edit(r => chooseBody(r, s.id));
       }
       if (shown) look.preview(recipe.currentRecipe(), true);
       sync();
@@ -1283,6 +1336,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     }
     for (const s of [...sliders, dewlap]) { s.input.value = r[s.key]; s.value.textContent = r[s.key] + "%"; }
     for (const e of earShapes) e.button.setAttribute("aria-pressed", String(r.earShape === e.value));
+    formerBox.hidden = !hasFormer(r);
     varietyBox.hidden = !takesVariety(r);
     const flat = r.palette.summer || r.palette.winter;
     for (const d of dressed) d.button.setAttribute("aria-pressed", String(!flat && d.id === (r.variety?.id ?? null)));
@@ -1319,6 +1373,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       const size = marks["size"+(i+1)];
       tab.textContent = "斑 " + (i+1) + (size ? (size < 0 ? " 黒" : " 白") : "");
     });
+    showSpot();
     patterned.checked = r.pattern.enabled;
     reroll.disabled = !r.pattern.enabled;
     const offered = SPECIAL_COATS.filter(([, , from]) => from.some(id => (r.zoneBases??mix).some(m => m.id === id)));
@@ -1341,7 +1396,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     seasonButtons[1].setAttribute("aria-pressed", String(WINTRY.includes(r.coat)));
     seasonNote.textContent = SPECIAL_COATS.find(([value]) => value === r.coat)?.[1] ?? "";
     sourceList.replaceChildren(...mix.map(m => {
-      const [, name, reference, url] = bases.find(([id]) => id === m.id);
+      const {name, cite: reference, url} = species.find(({id}) => id === m.id);
       return h("li", {}, name, h("a", { href: url, target: "_blank", rel: "noopener" }, reference));
     }));
   }

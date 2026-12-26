@@ -1,6 +1,7 @@
 {
   "id": "holland-lop",
   "key": "lop",
+  "version": 2,
   "name": "ホーランドロップ",
   "latin": "Oryctolagus cuniculus",
   "kind": "breed",
@@ -36,11 +37,11 @@
     }
   },
   "eye": {"scale": 1, "whole": 1, "depth": 0.02, "forward": 8, "round": 0.5, "iris_value": 0.27, "iris_gold": 0, "lash_length": 0.012, "brow_vibrissae": 0},
-  "ear": {"length": 0.53, "width": 0.116, "tip_round": 1, "disc": 0, "side": 0, "roll": 0, "carriage": 1, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.45, "rim": 0},
+  "ear": {"length": 0.53, "width": 0.116, "tip_round": 1, "disc": 0, "side": 0, "roll": 0, "carriage": 1, "fold_ease": 0.21, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.45, "rim": 0},
   "whiskers": {"length": 1, "dark": 0},
   "posture": {"crouch": 0.78},
   "coat": {
-    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 18, "breast_tuft": 0.1, "tip_band": 0, "pale_tips": 0.55, "tousle": 1, "cheek_nap": 0.062, "face_plush_mm": 6.5, "plantar_brush": 0, "sole_tint": 0, "pigment": 0,
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "mane": 0, "velvet": 0, "pile_mm": 18, "breast_tuft": 0.1, "tip_band": 0, "pale_tips": 0.55, "tousle": 1, "cheek_nap": 0.062, "face_plush_mm": 6.5, "plantar_brush": 0, "sole_tint": 0, "pigment": 0, "dutch": 0, "ear_lining": [0, 0, 0], "lining_share": 0, "ticking": 0, "nape": [0, 0, 0], "nape_share": 0, "tail_top": [0, 0, 0], "tail_share": 0,
     "special": [],
     "brown_coat": {"back": [0.94, 0.66, 0.41], "flank": [1.02, 0.77, 0.52], "limb": [0.97, 0.74, 0.52], "cheek": [0.98, 0.77, 0.55], "muzzle": [0.88, 0.62, 0.39], "eye_ring": [1.1, 1.02, 0.92], "pale": 0.8, "limb_height": 0.6, "shoulder": [0.78, 0.55, 0.34], "shoulder_share": 0, "pale_from": 0.7, "pale_breast": 0.35, "pale_ear": 0, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.62, 0.38, 0.32], "nose_share": 0.6, "lip": [0.98, 0.88, 0.75], "lip_share": 0.62},
     "coats": {

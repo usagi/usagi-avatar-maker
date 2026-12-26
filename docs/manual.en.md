@@ -6,17 +6,17 @@
 
 ## Get Started in 3 Steps
 
-1. **Pick and blend a species** — Open the **Field Guide**, start from one of 9 real lagomorph species/breeds, and adjust ears, face, and body proportions (or mix multiple bases and compare saved looks).
-2. **Style coat & capture photos** — Dress a domestic rabbit in one of 17 real coat colors, solid or broken (patches on white), with one click. Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs, or save the whole motion as an MP4 video.
+1. **Pick and blend a species** — Open the **Field Guide**, start from one of 13 real lagomorph species/breeds, and adjust ears, face, and body proportions (or mix multiple bases and compare saved looks). A rabbit made in an earlier version opens with the body it had; choose **Meet the new body** under **Samples** to give it the current one.
+2. **Style coat & capture photos** — Dress a domestic rabbit in one of 17 real coat colors, solid or broken (patches on white), with one click. Open **Back & sides** and tap the rabbit to add a spot, then drag its ring to move or resize it. Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs, or save the whole motion as an MP4 video.
 3. **Save or export** — Click **Share** to export **VRM 1.0**, **Unity (incl. VRChat)**, **U.N. Avatar**, a single-rabbit **design file**, or a **share link**.
 
 ---
 
 ## Interface Overview
 
-| Field Guide (9 species & blending) | Coat & Markings (summer / winter) |
+| Field Guide (13 species & blending) | Coat & Markings (summer / winter) |
 |---|---|
-| ![Field Guide with 9 real species presets](media/en-02-guide.webp) | ![Coat colors and markings editor](media/en-05-coat.webp) |
+| ![Field Guide with 13 real species presets](media/en-02-guide.webp) | ![Coat colors and markings editor](media/en-05-coat.webp) |
 | **Photo Studio (8 motions, transparent PNG, video)** | **Share & Export (Unity / VRM 1.0 / U.N. Avatar)** |
 | ![Photo studio capturing ear wash motion](media/en-03-studio.webp) | ![Unity, VRM 1.0 and U.N. Avatar export page](media/en-04-export.webp) |
 

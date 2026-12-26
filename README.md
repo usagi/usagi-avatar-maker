@@ -2,8 +2,8 @@
 
 # うさぎアバターメーカー / Usagi Avatar Maker
 
-**実在のうさぎ9種から、ブラウザーだけで「うちの子」3Dアバターを作って VRM 1.0・Unity・U.N. Avatar へ書き出せる Web アプリ**<br>
-*Serverless Rust/WASM + WebGPU browser app to craft custom 3D rabbit avatars from 9 real species presets and export to VRM 1.0, Unity & U.N. Avatar.*
+**実在のうさぎ13種から、ブラウザーだけで「うちの子」3Dアバターを作って VRM 1.0・Unity・U.N. Avatar へ書き出せる Web アプリ**<br>
+*Serverless Rust/WASM + WebGPU browser app to craft custom 3D rabbit avatars from 13 real species presets and export to VRM 1.0, Unity & U.N. Avatar.*
 
 [![Try Web App](https://img.shields.io/badge/Web_App-Open_Now-c9a86a?style=flat-square&labelColor=232146)](https://usagi-avatar-maker.usagi.network/)
 [![Release](https://img.shields.io/github/v/release/usagi/usagi-avatar-maker?style=flat-square&color=5c568c&labelColor=232146)](https://github.com/usagi/usagi-avatar-maker/releases/latest)
@@ -22,7 +22,7 @@
 
 ## 日本語
 
-実在のうさぎ（ウサギ・ノウサギ・ナキウサギ）9種類の見本から、耳・顔つき・体格・毛色や模様を自由に組み合わせて好みの一羽を作れる Web アプリです。Rust / WebAssembly と WebGPU により、アカウント登録もアプリケーションサーバーも不要で、すべてブラウザー上で完結します。
+実在のうさぎ（ウサギ・ノウサギ・ナキウサギ）13種類の見本から、耳・顔つき・体格・毛色や模様を自由に組み合わせて好みの一羽を作れる Web アプリです。Rust / WebAssembly と WebGPU により、アカウント登録もアプリケーションサーバーも不要で、すべてブラウザー上で完結します。
 
 初回はブラウザーの言語に合わせて日本語または英語で開きます（画面上部からいつでも切替可能）。
 
@@ -38,13 +38,13 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 
 ### できること
 
-| 小さな図鑑（実在9種をブレンド） | 毛色・模様（夏毛・冬毛も調整） |
+| 小さな図鑑（実在13種をブレンド） | 毛色・模様（夏毛・冬毛も調整） |
 |---|---|
-| ![9種類の見本から選べる小さな図鑑](docs/media/ja-02-guide.webp) | ![毛色と模様のカスタマイズ画面](docs/media/ja-05-coat.webp) |
+| ![13種類の見本から選べる小さな図鑑](docs/media/ja-02-guide.webp) | ![毛色と模様のカスタマイズ画面](docs/media/ja-05-coat.webp) |
 | **撮影スタジオ（8種のしぐさ・透過PNG・動画）** | **書き出し・共有（Unity / VRM 1.0 / U.N. Avatar）** |
 | ![しぐさを止めて撮影できるフォトスタジオ](docs/media/ja-03-studio.webp) | ![Unity・VRM 1.0・U.N. Avatarの書き出し画面](docs/media/ja-04-export.webp) |
 
-- **一羽を作って、また会う**: 9種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影し、しぐさ全体を MP4 の動画でも残せます。
+- **一羽を作って、また会う**: 13種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影し、しぐさ全体を MP4 の動画でも残せます。
 - **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（アルバム用写真 380×236 WebP・各撮影時の設計図/作者/連絡先・履歴をまとめて移行／撮影スタジオの高解像度 PNG は別保管／1 ZIP あたり上限 500 枚）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
 
 ### Unity / VRM 1.0 / U.N. Avatar で使う
@@ -110,7 +110,7 @@ unpm-gate run --config app/unpm-gate.json --write
 
 ## English
 
-Create a custom 3D rabbit avatar directly in your browser using nine real lagomorph species and breeds (rabbits, hares, and pika) as starting points. Powered by Rust, WebAssembly, and WebGPU — no account, login, or application server is required.
+Create a custom 3D rabbit avatar directly in your browser using thirteen real lagomorph species and breeds (rabbits, hares, and pika) as starting points. Powered by Rust, WebAssembly, and WebGPU — no account, login, or application server is required.
 
 The studio opens in Japanese for Japanese browsers and English otherwise. Use the language menu at the top to switch anytime without losing your place (shared links do not change the recipient's language).
 
@@ -128,9 +128,9 @@ The studio opens in Japanese for Japanese browsers and English otherwise. Use th
 
 ### Highlights
 
-| Field Guide (9 real species & breeds) | Coat & Markings |
+| Field Guide (13 real species & breeds) | Coat & Markings |
 |---|---|
-| ![Field Guide with 9 real species presets](docs/media/en-02-guide.webp) | ![Coat colors and markings editor](docs/media/en-05-coat.webp) |
+| ![Field Guide with 13 real species presets](docs/media/en-02-guide.webp) | ![Coat colors and markings editor](docs/media/en-05-coat.webp) |
 | **Photo Studio (8 motions, transparent PNG, video)** | **Share & Export (Unity / VRM 1.0 / U.N. Avatar)** |
 | ![Photo studio capturing ear wash motion](docs/media/en-03-studio.webp) | ![Unity, VRM 1.0 and U.N. Avatar export page](docs/media/en-04-export.webp) |
 

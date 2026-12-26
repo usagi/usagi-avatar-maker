@@ -394,7 +394,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
       return;
     }
     const { avatar, current } = met, name = nameOf(avatar.name);
-    const names = new Map(bases.map(([id, title]) => [id, title]));
+    const names = new Map(bases.map(({id, name}) => [id, name]));
     showTag(avatar.name, "迎える子　／　" + authorNote(avatar.author));
     sheet.replaceChildren(h("h2", {}, met.link ? "リンクから迎える" : "ファイルから迎える"), h("p", { class: "lead", role: "status" }, met.link ? "「" + name + "」をプレビュー中です。今の子はまだ入れ替わりません。" : met.file + "　から見つかりました。"),
       met.link ? "" : step("done", "ok", [met.file, link("別のファイルにする", () => { leaveTrial(); drawIn(); })]),

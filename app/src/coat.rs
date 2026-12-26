@@ -1,3 +1,4 @@
+//! Grow a mane round the head of a short-haired body, and stand a velvet coat on end.
 //! Form soft locks once in the rest groom, shared by the shells and individual hairs.
 //! Comb the bib around the wrists in rest space, leaving the short toe coat intact.
 //! Taper transferred fleece near the paws when the host has a deep, low trunk.
@@ -25,6 +26,16 @@ use glam::{vec3, Vec3};
 /// The pile on the trunk of the animal the groom's lengths were set for, in millimetres at one
 /// model unit to 200 mm (0.095 units).
 pub const PILE_MM: f32 = 19.;
+
+/// Where a mane grows, 0 to 1, by the chart of the unposed skin: the cheeks behind the eye, the upper
+/// forehead round the ears, the nape, the shoulders and the breast. The face stays short. The same as
+/// `mane_region` in study.wgsl.
+pub fn mane_region(p: Vec3) -> f32 {
+    let smooth = |t: f32| { let t = t.clamp(0., 1.); t * t * (3. - 2. * t) };
+    let head = smooth((p.y - 0.97) / 0.11);
+    let face = 0.70 + 0.10 * smooth((p.y - 1.34) / 0.10);
+    (1. - smooth((p.x - face) / 0.13) * head) * smooth((p.x - 0.10) / 0.32) * smooth((p.y - 0.56) / 0.30) * (1. - smooth((p.x - 0.98) / 0.12))
+}
 
 // Follicle region is attached to the unposed skin. Length is in model units.
 /// Tufts to a model unit in a tousled coat.
@@ -329,6 +340,9 @@ pub fn groom_off_ground(v: &mut Vertex, rig: &crate::skeleton::Skeleton, morph: 
     // pile in millimetres (`Morphology::pile_mm`).
     length *= morph.pile_mm / (PILE_MM * morph.scale);
     let rise = (0.29 * (1. - 0.14 * under_chest) + 0.51 * stand + limb_rise) * (1. - 0.68 * ear_sleek);
+    // The hair of a rex is one length and stands nearly upright, off the ears and the lips.
+    let velvet = morph.velvet * (1. - ear_sleek) * (1. - 0.9 * paw_zone) * (1. - 0.5 * fore_zone) * if matches!(tag, 0. | 2. | 2.5) { 1. } else if tag >= 3. { 0.4 } else { 0. };
+    let rise = rise + velvet * (0.86 - rise).max(0.);
     let tangent = (flow - n * n.dot(flow)) * (1. - rise * rise).sqrt() / 0.96;
     let coat_mask = 1. + v.tip.min(0.);
     let torso = ((0.69 - p.x) / 0.23).clamp(0., 1.) * if lifted { 1. } else { ((p.y - 0.24) / 0.26).clamp(0., 1.) };
@@ -391,6 +405,26 @@ pub fn groom_off_ground(v: &mut Vertex, rig: &crate::skeleton::Skeleton, morph: 
         if room < drape {
             let low = 1. - smooth((p.y - 0.42) / 0.32);
             wool *= 1. - low * (1. - room / drape);
+        }
+    }
+    // A mane stands out round the head from an axis through the neck, leaning back from the face and
+    // down over the breast. The hair is shorter where it borders the face and on the shoulders.
+    if morph.mane > 0. && !matches!(tag, -1.5 | -1.25) {
+        let limbs = fore_zone.max(paw_zone);
+        let region = mane_region(p) * (1. - limbs);
+        if region > 0. {
+            let along = ((p.x - 0.35) * 0.894 + (p.y - 0.85) * 0.447).clamp(0., 0.67);
+            let out = (p - vec3(0.35 + 0.894 * along, 0.85 + 0.447 * along, 0.)).normalize_or(n);
+            let low = 1. - smooth((p.y - 0.86) / 0.24);
+            let crown = smooth((p.y - 1.34) / 0.10);
+            // The breast swells forward in a ball: its upper hair stands out, its lower hair hangs.
+            let ball = low * smooth((p.y - 0.62) / 0.26) * n.x.max(0.);
+            let direction = (out * (1. - 0.30 * low) + (0.35 + 0.9 * ball) * n
+                + vec3(-0.12 + 0.30 * low + 0.35 * crown, -0.18 - 0.25 * low + 0.35 * ball + 0.18 * crown, 0.9 * crown * (p.z / 0.12).clamp(-1., 1.))).normalize_or(n);
+            // Neighbours lean together into locks of uneven length.
+            let lock = |k: f32| crate::export::noise(p * vec3(11., 9., 11.) + Vec3::splat(k)) - 0.5;
+            let comb = (direction + 0.40 * vec3(lock(0.), lock(31.), lock(67.))).normalize_or(direction);
+            wool += morph.mane * region * (1. + 0.4 * lock(11.)) * comb;
         }
     }
     v.tip = 0.;

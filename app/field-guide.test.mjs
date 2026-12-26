@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {species} from "./species.js";
-import {designBases, designWeights, readRecipe, normalRecipe, plainMarks, encodeAvatar, decodeAvatar, makeAvatar} from "./avatar-data.js";
+import {bases, designBases, designWeights, readRecipe, normalRecipe, plainMarks, encodeAvatar, decodeAvatar, makeAvatar} from "./avatar-data.js";
 import {entries,specimen} from "./field-guide.js";
 import {guideDesign, chooseBody, combineLooks} from "./atelier.js";
 
@@ -18,7 +18,7 @@ test("the guide covers the catalogue and only offers supported seasonal views",(
     for(const coat of ["summer","winter",e.alternate].filter(Boolean)){
       const r=normalRecipe(specimen(s.id,coat));
       assert.equal(r.coat,coat);
-      assert.deepEqual(r.bases,[{id:s.id,weight:1,version:1}]);
+      assert.deepEqual(r.bases,[{id:s.id,weight:1,version:s.version}]);
     }
   }
 });
@@ -87,7 +87,7 @@ test("fleece, pigment zones, ear and face are separate through sharing, mixing a
   assert.deepEqual(fit.pattern,base.pattern);
   assert.deepEqual((await decodeAvatar(await encodeAvatar(makeAvatar(fit)))).recipe,fit);
   const weights=designWeights(readRecipe(fit));
-  assert.equal(weights.length,5*species.length);
+  assert.equal(weights.length,5*bases.length);
   for(const key of ["bases","earBases","faceBases","furBases","zoneBases"])
     assert.deepEqual(designBases(weights)[key],fit[key]);
   const c=combineLooks([fit,base],{zones:1,body:0},"winter");

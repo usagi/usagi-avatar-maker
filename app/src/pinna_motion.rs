@@ -79,10 +79,11 @@ mod tests {
     #[test]
     fn exported_blades_follow_preview_without_remapping_shoulders_or_digits() {
         let n = species::all().len();
-        for body in 0..n {
+        // Each body stands alone, so they are checked side by side.
+        let check = |body: usize| {
             let mut rows = vec![0; n * 3];
             rows[body] = 100;
-            let pct = [25, 40, 50, 60, 75, 50, 40, 60, 50][body];
+            let pct = [25, 40, 50, 60, 75, 50, 40, 60, 50, 40, 50, 60, 50, 50, 60][body];
             rows[n + 1] = 100 - pct;
             rows[n + 7] = pct;
             rows[2 * n + if body % 2 == 0 { 1 } else { 7 }] = 100;
@@ -176,6 +177,7 @@ mod tests {
                     }
                 }
             }
-        }
+        };
+        std::thread::scope(|s| { for body in 0..n { s.spawn(move || check(body)); } });
     }
 }

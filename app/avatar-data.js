@@ -1,3 +1,4 @@
+// Each base carries the version of its sample, so a rabbit keeps the body it was made with.
 // Schema 13 adds a named coat variety of domestic rabbits, solid or broken with white.
 // Schema 12 adds optional fleece and regional pigmentation donors to the existing catalogue rows.
 // Schema 11 stores the ear and face mixes independently of the trunk.
@@ -9,7 +10,7 @@
 // link, and embedded in exported models.
 import {termsVersion} from "./avatar-terms.js";
 import {rollAvatar} from "./avatar-random.js";
-import {species, coats, varieties} from "./species.js";
+import {species, former, coats, varieties} from "./species.js";
 
 /** The coat choices by name, in the order of the numbers the generator takes. */
 export const coatIds = coats;
@@ -34,7 +35,7 @@ export function designWeights(r) {
 }
 export function designBases(weights) {
   const n=bases.length;
-  const row=offset=>bases.map(([id],i)=>({id,version:1,weight:weights[offset+i]})).filter(b=>b.weight);
+  const row=offset=>bases.map(({id,version},i)=>({id,version,weight:weights[offset+i]})).filter(b=>b.weight);
   if(weights.length===n)return {schema:RECIPE_SCHEMA,bases:row(0)};
   if(weights.length===5*n){
     const result={schema:COAT_SCHEMA,bases:row(0)};
@@ -51,9 +52,19 @@ export function designBases(weights) {
   if(weights.length!==3*n)throw new Error("部位の比率が不正です");
   return {schema:PART_SCHEMA,bases:row(0),earBases:row(n),faceBases:row(2*n)};
 }
-/** The samples a rabbit is mixed from, as [id, name, source, page to read], in the order of
- *  the catalogue (species.js). A row of weights has one number for each, in this order. */
-export const bases = species.map(s => [s.id, s.name, s.cite, s.url]);
+/** Everything a rabbit can be mixed from, in the order of the generator's catalogue: the samples
+ *  on offer, then the former bodies of rabbits made before a sample changed (species.js).
+ *  A row of weights has one number for each, in this order. */
+export const bases = [...species, ...former];
+/** A sample as a recipe names it, in its current version. */
+export const sample = (id, weight = 1) => ({id, version: species.find(s => s.id === id).version, weight});
+const ROWS = ["bases", "earBases", "faceBases", "furBases", "zoneBases"];
+/** Whether any part of the rabbit still has the body of an earlier version. */
+export const hasFormer = recipe => ROWS.some(row => recipe[row]?.some(b => b.version !== sample(b.id).version));
+/** Give every part the current bodies. The shares and all other choices stay. */
+export function renew(recipe) {
+  for (const row of ROWS) if (recipe[row]) recipe[row] = recipe[row].map(b => sample(b.id, b.weight));
+}
 /** What kind of sample this is, as the screen names it. */
 export const kindOf = id => species.find(s => s.id === id).breed ? "家兎の品種" : "野生種";
 
@@ -77,8 +88,8 @@ export function readWeights(entries) {
   for (const entry of entries) {
     if (!isObject(entry)) throw new Error("無効なベースまたは比率");
     const {id, weight, version} = entry;
-    const index = bases.findIndex(([key]) => key === id);
-    if (index < 0 || version !== 1 || weights[index] || !within(weight, 1, 4294967295))
+    const index = bases.findIndex(b => b.id === id && b.version === version);
+    if (index < 0 || weights.some((w, i) => w && bases[i].id === id) || !within(weight, 1, 4294967295))
       throw new Error("無効なベースまたは比率");
     weights[index] = weight;
   }
@@ -120,7 +131,7 @@ export function readRecipe(recipe) {
     throw new Error("無効な形・色・毛衣");
   const generation = recipe.generation ?? null;
   if (generation !== null) {
-    if (!isObject(generation) || ![1, 2, 3, 4].includes(generation.version)) throw new Error("未対応の抽選方式");
+    if (!isObject(generation) || ![1, 2, 3, 4, 5].includes(generation.version)) throw new Error("未対応の抽選方式");
     rollAvatar(generation.seed, generation.earRevision, generation.version);
   }
   const pattern = recipe.pattern;

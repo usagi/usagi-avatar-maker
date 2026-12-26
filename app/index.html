@@ -72,7 +72,7 @@ button:disabled{opacity:.5}#roll{background:#edb2ce;color:#261925;font-size:20px
 <strong id="hello">アトリエを開いています</strong>
 </div><span id="previewCoat">冬毛</span></section><section><h2>ホッキョクウサギ <i>Lepus arcticus</i></h2><canvas aria-label="ホッキョクウサギ"></canvas></section><section><h2>ネザーランドドワーフ <i>Oryctolagus cuniculus</i></h2><canvas aria-label="ネザーランドドワーフ"></canvas></section></article><p id="status">ユキウサギを生成中…</p>
 </div><section id="recipe"><h2>個体レシピ</h2><fieldset><legend>実在の見本から始める</legend><div id="presetCards"></div></fieldset><fieldset><legend>この一羽</legend><label>名前 <input id="avatarName" maxlength="50"></label><label>作者 <input id="avatarAuthor" maxlength="50"></label><label title="入力すると、リンクやファイルを受け取った人に見える">連絡先（任意） <input id="avatarContact" maxlength="200"></label><button id="copyLink">リンクをコピー</button></fieldset><button id="trioExample">3：1：2 の作例を開く</button><details id="sources"><summary>選択中のベースの資料</summary><ul></ul></details><fieldset id="mix"><legend>ベースの比率</legend></fieldset><label>耳介 <select id="earShape"><option value="tapered">先細</option><option value="rounded">丸形</option></select></label> <label>耳幅 <input id="earWidth" type="range" min="65" max="145" value="100"><span id="widthValue">100%</span></label> <label>眼の大きさ <input id="eyeSize" type="range" min="70" max="130" value="100"><span id="eyeValue">100%</span></label><label>吻の長さ <input id="muzzleLength" type="range" min="85" max="115" value="100"><span id="muzzleLengthValue">100%</span></label><label>頬の張り <input id="cheekWidth" type="range" min="85" max="115" value="100"><span id="cheekWidthValue">100%</span></label> <label>マフマフ <input id="dewlap" type="range" min="0" max="100" value="0"><span>0%</span></label> <button id="rollWidth">耳幅を振り直す</button> <label><input id="summerEnabled" type="checkbox">夏毛色を指定</label><input type="color" aria-label="夏毛色" id="summerColor" value="#ff98be"> <label>夏毛の色コード <input aria-describedby="summerName" id="summerHex" value="#ff98be" size="8" spellcheck="false" autocomplete="off"></label> <span id="summerName">ベースの毛色</span> <label><input id="winterEnabled" type="checkbox">冬毛色を指定</label><input type="color" aria-label="冬毛色" id="winterColor" value="#171717"> <label>冬毛の色コード <input aria-describedby="winterName" id="winterHex" value="#171717" size="8" spellcheck="false" autocomplete="off"></label> <span id="winterName">ベースの毛色</span> <label><input id="patternEnabled" type="checkbox">斑模様</label> <button id="rollPattern">模様を振り直す</button> <button id="roll" aria-label="一羽をランダム生成">🎲</button> <button id="undoRoll" disabled>一つ前の子に戻す</button> <details id="seedTools"><summary>シードから抽選を再現</summary>
-<label>抽選方式 <select id="rollVersion"><option value="4">版4 · 自然な毛色</option><option value="3">版3 · 9ベース</option><option value="2">版2 · 6ベース</option><option value="1">版1 · 5ベース</option></select></label>
+<label>抽選方式 <select id="rollVersion"><option value="5">版5 · 13種</option><option value="4">版4 · 自然な毛色</option><option value="3">版3 · 9ベース</option><option value="2">版2 · 6ベース</option><option value="1">版1 · 5ベース</option></select></label>
 <label>シード <input id="rollSeed" type="text" inputmode="numeric" maxlength="10" size="10" placeholder="0〜4294967295"></label>
 <button id="replaySeed">このシードで生成</button></details> <button id="saveRecipe">保存</button> <label>開く <input type="file" accept=".json,application/json"></label> <output aria-live="polite"></output></section><section id="atelier" aria-label="アトリエ"></section><section id="transfer" hidden aria-label="渡す・迎える"></section></div></main>
 <footer class="band"><button id="termsOpen"><svg class="i" aria-hidden="true"><use href="#doc"/></svg>うさぎアバター利用条件</button><button id="thanksOpen">謝辞と参考文献</button><span>個人の方は、改変・共有・収益化まで無料で使えます。</span><a href="https://usagi.network/" target="_blank" rel="noopener">USAGI.NETWORK ↗</a></footer>
@@ -180,8 +180,8 @@ try{
  let renderer=null;
  let pendingSkin=null;
  const season=document.querySelector('#season');
- // One weight per sample of the catalogue (species.js), in its order.
- let weights=species.map(s=>Number(s.id==="lepus-timidus"));
+ // One weight per row of the catalogue (`bases` in avatar-data.js), in its order.
+ let weights=bases.map(s=>Number(s.id==="lepus-timidus"));
  let mountainChoice = season.selectedIndex;
  function updateCoat(view,i){
    const choice=i===0 ? mountainChoice : season.selectedIndex;
@@ -235,6 +235,9 @@ try{
  renderScale.onchange=draw;
  let settling=false;
  let coatCamera=null;
+ // The rings on the movable patches, while the sheet that edits them is open.
+ let spotHandles=null;
+ const spotRings=()=>spotHandles?.wanted()&&!previewing&&!tickPhoto?spotHandles:null;
  // The room behind the rabbit follows the page between night and day.
  const daylight=()=>document.documentElement.dataset.unTheme==="midnight-sun";
  new MutationObserver(()=>{for(const v of views)v?.set_daylight(daylight());draw()}).observe(document.documentElement,{attributeFilter:["data-un-theme"]});
@@ -255,6 +258,8 @@ try{
  views[i].set_ear_posture(Number(earSpread.value),earSpread.value==="-8"?17:0);
  if(!renderer){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;}settling=views[i].draw(w,h,yaw,pitch,distance,time,Number.isFinite(elapsed)?elapsed:0,layer.selectedIndex || Number(furRenderer.value),idle*sniffMotion.phase+pose.nose,idle*sniffMotion.lip+pose.lip,idle*sniffMotion.whisker+pose.whisker,pose.lead,pose.face,pose.blend,Math.max(closure,blinkAmount(performance.now())),membrane,feet.selectedIndex===1,previewing&&!fitComparison&&cameraAnchor===5?6:cameraAnchor,...pan,rgbDiffuse.checked,omitGrazing.checked,fiberSpecular.checked,omitEyePanel.checked,Number(panelAngle.value)*Math.PI/180,Number(keyAngle.value)*Math.PI/180,action,cue?.t??0)||settling;
  if(!renderer&&i===0&&coatCamera)coatCamera(views[0].view_projection(),w,h);
+ if(i===0&&!spotRings())spotHandles?.update(null);
+ else if(!renderer&&i===0)spotHandles.update(views[0].spot_rings());
  })}
  function animate(now){
  if(held)return;
@@ -433,10 +438,10 @@ try{
  const widthControl=document.querySelector("#earWidth");
  const earShape=document.querySelector("#earShape");
 
- const weightInputs=bases.map(([,name],i)=>{
+ const weightInputs=bases.map(({name,version},i)=>{
    const label=document.createElement("label"),input=document.createElement("input");
    input.type="number";input.min="0";input.max="4294967295";input.value=weights[i];input.style.width="5em";
-   label.append(name+" ",input);document.querySelector("#mix").append(label);
+   label.append(name+(i<species.length?" ":"（版"+version+"） "),input);document.querySelector("#mix").append(label);
    input.onchange=()=>{
      const next=weightInputs.map(control=>control.valueAsNumber);
      if(next.every((w,j)=>Number.isInteger(w)&&weightInputs[j].validity.valid)&&next.some(w=>w>0)){
@@ -451,7 +456,7 @@ try{
  function showSources(){
    const list=document.querySelector("#sources ul");
    list.replaceChildren();
-   for(const [index,[,name,reference,url]] of bases.entries()){
+   for(const [index,{name,cite:reference,url}] of bases.entries()){
      if(!weights[index])continue;
      const row=document.createElement("li"),link=document.createElement("a");
      row.append(name+" · ");link.href=url;link.target="_blank";link.rel="noopener";link.textContent=reference;
@@ -473,9 +478,9 @@ try{
      if(bytes)void skins.save(Uint32Array.from([...weights,width,Number(rounded),...shape]),bytes);
    }
    const active=bases.filter((_,i)=>weights[i]>0);
-   const title=active.length===1?active[0][1]:"ミックス";
+   const title=active.length===1?active[0].name:"ミックス";
    const h=document.querySelector("article h2");h.firstChild.textContent=title+" ";
-   h.querySelector("i").textContent=active.length===1?species[weights.findIndex(w=>w>0)].latin:active.map(base=>base[1]).join(" × ");
+   h.querySelector("i").textContent=active.length===1?active[0].latin:active.map(base=>base.name).join(" × ");
    canvases[0].setAttribute("aria-label",title);
  }
  function applyWidth(value){widthControl.value=value;document.querySelector("#widthValue").textContent=value+"%";views[0]?.set_ear_shape(value,earShape.value==="rounded");}
@@ -611,7 +616,8 @@ try{
    identity:recipe.identity,coat:()=>recipe.currentAvatar().recipe.coat,exportState:()=>views[0].export_state(),exporter,
    currentCode:recipe.currentCode,terms:usageTerms,hasView:()=>!viewFailed,stageImage,vrmThumbnail,tryOn:recipe.tryOn,showTerms});
  atelier=atelierRef=mountAtelier({sheet:document.querySelector("#atelier"),stage:canvases[0].parentElement,recipe,colourName:nearestColorName,storage,openedFromLink,hasView:()=>!viewFailed,onIdentityChange:()=>transfer.markEdited?.(),
-   look:{borrowCamera,
+   look:{borrowCamera,redraw:()=>draw(),
+     touchCoat:(x,y)=>views[0].touch_coat(x,y),followSpots:handles=>{spotHandles=handles},
      specimenCoat(design){views[0].set_coat_choice(readRecipe(design).choice);draw()},
      earPortrait:()=>orbit(0.8,0.05,2.6,4),
      compareFit:fit=>{fitComparison=fit;draw()},greet:avatar=>meet(avatar,true),previewShape:(...controls)=>{
@@ -650,21 +656,25 @@ try{
    "lepus-americanus":"後ろ足の長さを、前足と見比べてみよう。",
    "lepus-brachyurus":"耳の内側に、淡い桃色が透けて見えます。",
    "holland-lop":"耳の先が、ほっぺたよりも下に届きます。",
-   "ochotona-princeps":"丸い耳の縁に、白い毛が細く光ります。"
+   "ochotona-princeps":"丸い耳の縁に、白い毛が細く光ります。",
+   "dutch":"鼻先の白が、額へ細くのぼります。",
+   "mini-rex":"毛先のそろった、なめらかな背中。",
+   "lionhead":"耳の間から、前髪がふわり。",
+   "oryctolagus-cuniculus":"うなじに、赤茶色がひとさじ。"
  };
  let shownSample="";
  function plate(row){
-   const weights=row.slice(0,species.length);
-   const i=weights.indexOf(Math.max(...weights)), sample=species[i];
+   const weights=row.slice(0,bases.length);
+   const i=weights.indexOf(Math.max(...weights)), sample=bases[i];
    const active=weights.filter(weight=>weight>0).length;
    const key=weights.join();
    if(shownSample===key)return;
    shownSample=key;
    const img=welcome.querySelector("img");
    img.src="samples/"+sample.id+".webp";img.alt=sample.name+"の見本";
-   welcome.querySelector(".plate span").textContent=String(i+1).padStart(2,"0");
+   welcome.querySelector(".plate span").textContent=String(species.findIndex(s=>s.id===sample.id)+1).padStart(2,"0");
    welcome.querySelector(".specimen b").textContent=active>1?"見本を混ぜています":sample.name;
-   welcome.querySelector(".specimen i").textContent=active>1?species.filter((_,j)=>weights[j]>0).map(x=>x.name).join(" × "):sample.latin;
+   welcome.querySelector(".specimen i").textContent=active>1?bases.filter((_,j)=>weights[j]>0).map(x=>x.name).join(" × "):sample.latin;
    welcome.querySelector(".field-note").textContent=active>1?"写真は見本の一羽。耳や顔つきの変化を見てみよう。":notes[sample.id]??"";
  }
  if(!dev)recipe.subscribe(()=>{
@@ -674,7 +684,7 @@ try{
  async function prepareDevice(canvas){
    if(!dev){
      renderer=await startRenderer(canvas,compiled,{
-       camera:()=>coatCamera,save:skins.save,
+       camera:()=>coatCamera,spots:spotRings,save:skins.save,
        prepareSkin:(row,signal)=>skins.prepare(row,()=>{},signal,()=>{},true),
        lost:deviceLost,
        fail:error=>{if(viewFailed)return;status.classList.remove("ready");status.setAttribute("role","alert");status.textContent=String(error);console.error(error)}

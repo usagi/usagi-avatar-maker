@@ -1,0 +1,56 @@
+{
+  "id": "lionhead",
+  "key": "lion",
+  "version": 1,
+  "name": "ライオンヘッド",
+  "latin": "Oryctolagus cuniculus",
+  "kind": "breed",
+  "cite": "ZDRK 品種標準の解説",
+  "url": "https://www.kaninchenrassen.info/kaninchen-bilder/rassekarte/L%C3%B6wenk%C3%B6pfchen%20rh%C3%B6nfarbig%20-kaninchenrassen.pdf",
+  "swatch": "#c98a4e",
+  "size": {"scale": 0.82, "trunk": 0.74, "body_depth": 0.365, "chest_width": 0.262, "loin_height": 1.1568, "haunch": 1, "belly": 1, "tail": 0.09},
+  "limbs": {"build": "rabbit", "femur": 0.47, "hindfoot": 0.26, "toe_spacing": 0.05, "claw": 0.5, "mitten": 0.8},
+  "head": {
+    "family": {"hare": 0, "domestic": 1},
+    "skull_mm": 82, "skull_width_mm": 57,
+    "lip_detail": 1,
+    "sections": {
+      "domestic": {
+        "x": [0.603, 0.6592, 0.7194, 0.7796, 0.8358, 0.8877, 0.9339, 0.9731, 1.0078, 1.0377, 1.0639, 1.0876],
+        "top": [1.3858, 1.4172, 1.4414, 1.4518, 1.451, 1.44, 1.417, 1.3881, 1.3565, 1.3193, 1.2789, 1.2344],
+        "bottom": [0.94, 0.94, 0.94, 0.94, 0.94, 0.94, 0.942, 0.9472, 0.956, 0.9618, 0.9702, 0.9846],
+        "half_width": [
+          [0.1562, 0.1561, 0.14, 0.1283, 0.1026],
+          [0.1654, 0.1701, 0.1654, 0.155, 0.1201],
+          [0.1706, 0.1954, 0.1915, 0.172, 0.1274],
+          [0.1639, 0.2278, 0.2113, 0.1766, 0.1318],
+          [0.1642, 0.2438, 0.2206, 0.1813, 0.1446],
+          [0.1702, 0.2474, 0.2226, 0.1772, 0.1472],
+          [0.1678, 0.2457, 0.2194, 0.1692, 0.1426],
+          [0.1649, 0.2385, 0.2138, 0.1584, 0.1254],
+          [0.1603, 0.2197, 0.2025, 0.1505, 0.1018],
+          [0.1423, 0.196, 0.1868, 0.1399, 0.09],
+          [0.1284, 0.1762, 0.1712, 0.1304, 0.0812],
+          [0.1098, 0.1502, 0.1484, 0.1233, 0.074]
+        ]
+      }
+    }
+  },
+  "eye": {"scale": 0.98, "whole": 1, "depth": 0.02, "forward": 14, "round": 0.5, "iris_value": 0.27, "iris_gold": 0, "lash_length": 0.012, "brow_vibrissae": 0},
+  "ear": {"length": 0.41, "width": 0.112, "tip_round": 0.7, "disc": 0, "side": 0, "roll": 0, "carriage": 0, "fold_ease": 0.21, "tip_pigment": 0, "tip_start": 0.83, "front_contrast": 0, "flesh": 0.7, "rim": 0},
+  "whiskers": {"length": 1, "dark": 0},
+  "posture": {"crouch": 0.72},
+  "coat": {
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "mane": 0.34, "velvet": 0, "pile_mm": 19, "breast_tuft": 0.3, "tip_band": 0, "pale_tips": 0.6, "tousle": 0.8, "cheek_nap": 0.03, "face_plush_mm": 4.5, "plantar_brush": 0, "sole_tint": 0, "pigment": 0, "dutch": 0, "ear_lining": [1, 0.82, 0.68], "lining_share": 0.75, "ticking": 0, "nape": [0, 0, 0], "nape_share": 0, "tail_top": [0, 0, 0], "tail_share": 0,
+    "special": [],
+    "brown_coat": {"back": [0.86, 0.58, 0.34], "flank": [0.95, 0.68, 0.43], "limb": [0.95, 0.7, 0.46], "cheek": [0.98, 0.76, 0.52], "muzzle": [0.86, 0.58, 0.35], "eye_ring": [1, 0.89, 0.74], "pale": 0.78, "limb_height": 0.6, "shoulder": [1.02, 0.8, 0.57], "shoulder_share": 0.5, "pale_from": 0.7, "pale_breast": 0.2, "pale_ear": 0, "winter_gray": 0, "winter_trunk": [1, 1, 1], "nose": [0.62, 0.36, 0.3], "nose_share": 0.6, "lip": [0.98, 0.88, 0.74], "lip_share": 0.62},
+    "coats": {
+      "winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "northern-summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "blue-winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-autumn": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
+      "early-spring": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0}
+    }
+  }
+}
