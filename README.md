@@ -44,7 +44,8 @@ https://github.com/user-attachments/assets/9627af58-59a0-494b-a570-c8b7ca8172e1
 | **撮影スタジオ（8種のしぐさ・透過PNG・動画）** | **書き出し・共有（Unity / VRM 1.0 / U.N. Avatar）** |
 | ![しぐさを止めて撮影できるフォトスタジオ](docs/media/ja-03-studio.webp) | ![Unity・VRM 1.0・U.N. Avatarの書き出し画面](docs/media/ja-04-export.webp) |
 
-- **一羽を作って、また会う**: 13種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影し、しぐさ全体を MP4 の動画でも残せます。
+- **うちの子に似せる**: 飼いうさぎの毛色を17色から選び、ブロークン（白地に斑）にもできます。斑はうさぎの体をタップして置き、輪を引いて動かしたり大きさを変えたりできます。
+- **一羽を作って、また会う**: 13種類の見本からパーツや体格を組み合わせ、候補を見比べてさらに混ぜることができます。以前の版で作った子は前の体のまま開きます。8種類のしぐさ（うたっち、耳洗い 等）を好きな瞬間で止めて透過 PNG で撮影し、しぐさ全体を MP4 の動画でも残せます。
 - **ローカル保存と共有**: アルバムと候補はこのブラウザーに保存されます。サイトデータを消す前や別端末へ移る際は、**アルバムの ZIP バックアップ／復元**（アルバム用写真 380×236 WebP・各撮影時の設計図/作者/連絡先・履歴をまとめて移行／撮影スタジオの高解像度 PNG は別保管／1 ZIP あたり上限 500 枚）または一羽ごとの設計図を使ってください。共有リンクには一羽の名前や造形が含まれます。
 
 ### Unity / VRM 1.0 / U.N. Avatar で使う
@@ -95,7 +96,7 @@ WebGPU 対応ブラウザーで `http://127.0.0.1:18760/` を開きます。静�
 
 ### ライセンス・利用条件
 
-- **アプリ本体・同梱 Unity エディター用スクリプト・UAM Fleece シェーダー**: [MIT ライセンス](LICENSE)（再配布時は各ファイル内の著作権表示と許諾文を残してください）。
+- **アプリ本体・同梱 Unity エディター用スクリプト・UAM Fleece シェーダー**: [MIT ライセンス](LICENSE)（再配布時は各ファイル内の著作権表示と許諾文を残してください）。UAM Fleece に同梱する `UAMLightVolumes.cginc` は [VRC Light Volumes](https://github.com/REDSIM/VRCLightVolumes)（RED_SIM、MIT）の写しです。
 - **公式メーカーで作成したうさぎアバター**: [うさぎアバター利用条件](https://usagi.network/software/usagi-avatar-maker/terms/)（リポジトリ内 [app/avatar-terms.js](app/avatar-terms.js)、Unity パッケージ内 `UsagiAvatar.txt`）が適用されます。
   - **個人・個人事業**: 収益化を含め **無料**（クレジット・連絡不要）。
   - **法人・団体の活動での利用**: 無料特例を除き **プレミアムライセンス** が必要です（[案内](https://usagi.network/software/usagi-avatar-maker/#premium) / [BOOTH](https://usagi-network.booth.pm/items/9466284)）。
@@ -134,7 +135,8 @@ The studio opens in Japanese for Japanese browsers and English otherwise. Use th
 | **Photo Studio (8 motions, transparent PNG, video)** | **Share & Export (Unity / VRM 1.0 / U.N. Avatar)** |
 | ![Photo studio capturing ear wash motion](docs/media/en-03-studio.webp) | ![Unity, VRM 1.0 and U.N. Avatar export page](docs/media/en-04-export.webp) |
 
-- **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits, or save the whole motion as an MP4 video.
+- **Match your own rabbit**: Choose from 17 real coat colors, solid or broken (patches on white). Tap the rabbit to add a spot, then drag its ring to move or resize it.
+- **Create and revisit**: Start from the field guide, mix ears, faces, body proportions, coats, and markings, save looks to compare and blend, and pause any of 8 motions to capture transparent PNG portraits, or save the whole motion as an MP4 video. Rabbits made in an earlier version open with the body they had.
 - **Local-first storage**: Albums and saved looks live locally in your browser. Use **album ZIP backup & restore** to move your album portraits (380×236 WebP), saved design/creator/contact per photo, and history across browsers/devices (high-res Photo Studio PNGs are saved separately; 500 photos per ZIP limit), or export a single-rabbit design file via Share. Shared links include the design, name, and any creator/contact info you enter.
 
 ### Unity, VRM 1.0 & U.N. Avatar Export
@@ -174,7 +176,7 @@ Start with [field-guide.js](app/field-guide.js), [atelier.js](app/atelier.js), [
 
 ### License & Terms
 
-- **Application code, bundled Unity editor scripts, and UAM Fleece shader**: [MIT License](LICENSE). Retain copyright and permission notices when redistributing.
+- **Application code, bundled Unity editor scripts, and UAM Fleece shader**: [MIT License](LICENSE). Retain copyright and permission notices when redistributing. The `UAMLightVolumes.cginc` bundled with UAM Fleece is a copy of [VRC Light Volumes](https://github.com/REDSIM/VRCLightVolumes) (RED_SIM, MIT).
 - **Rabbits created with the official maker**: Covered by the [Rabbit Avatar Terms of Use](https://usagi.network/software/usagi-avatar-maker/en/terms/) (also in [app/avatar-terms.js](app/avatar-terms.js) and `UsagiAvatar.txt` inside Unity packages).
   - **Individuals & sole proprietors**: Free, including commercial use (no credit or notice required).
   - **Organizations**: Some qualify for free use; others require a [Premium License](https://usagi.network/software/usagi-avatar-maker/en/#premium) (note: the [BOOTH listing](https://usagi-network.booth.pm/items/9466284) is in Japanese).
