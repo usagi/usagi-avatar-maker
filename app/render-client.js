@@ -225,10 +225,10 @@ export async function startRenderer(canvas,module,{fail,save,camera,prepareSkin,
    }
  };
  for(const op of ["set_normal_view","set_coat_choice","set_background","set_daylight","set_crouch",
-   "set_ear_shape","set_shape","set_design","set_palette","set_markings","set_pattern","set_comparing"]){
+   "set_ear_shape","set_shape","set_design","set_palette","set_variety","set_markings","set_pattern","set_comparing"]){
    view[op]=(...args)=>{
      next=null;
-     if(queued&&["set_coat_choice","set_palette","set_markings","set_pattern"].includes(op)){
+     if(queued&&["set_coat_choice","set_palette","set_variety","set_markings","set_pattern"].includes(op)){
        appearance.set(op,args);
      }else{
        submit();

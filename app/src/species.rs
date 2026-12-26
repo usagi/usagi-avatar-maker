@@ -19,6 +19,9 @@
 //! `write` makes of it, so the files stay in one form
 //! (`WRITE_SPECIES=1 cargo test` rewrites them in that form).
 //!
+//! The coat varieties of domestic rabbits are one more file, `app/varieties.json` (`varieties`). A variety
+//! takes the place of the samples' colours and leaves their shape and the length of their hair.
+//!
 //! Lengths are in the units of the model (200 mm × `size.scale` to a unit),
 //! as the generator takes them; `hindfoot` and `tail` are half-lengths. The
 //! values named `_mm` are millimetres of the real animal. `head.family` gives
@@ -34,7 +37,7 @@
 use crate::json::{self, Fields, Value};
 use crate::family::{self, FAMILIES};
 use crate::sections::STATIONS;
-use crate::{export::{CoatState, Tones}, model::{Limbs, Morphology}};
+use crate::{export::{CoatState, Points, Tones}, model::{Limbs, Morphology}};
 use std::sync::OnceLock;
 
 /// The files, in the order the maker shows them.
@@ -131,14 +134,14 @@ fn fields(top: &mut Fields) -> Result<Species, String> {
 
     let mut size = top.object("size")?;
     let (scale, trunk, body_depth) = (size.number("scale")?, size.number("trunk")?, size.number("body_depth")?);
-    let (chest_width, loin_height, tail) = (size.number("chest_width")?, size.number("loin_height")?, size.number("tail")?);
+    let (chest_width, loin_height, haunch, belly, tail) = (size.number("chest_width")?, size.number("loin_height")?, size.number("haunch")?, size.number("belly")?, size.number("tail")?);
     size.done()?;
 
     let mut limbs = top.object("limbs")?;
     let build = limbs.text("build")?;
     let row = BUILDS.iter().find(|(name, _)| *name == build).ok_or_else(|| format!("limbs.build: no build \"{build}\""))?.1;
     let bones = row.at(limbs.number("femur")?);
-    let (hindfoot, hind_toe_spacing, claw_length_scale) = (limbs.number("hindfoot")?, limbs.number("toe_spacing")?, limbs.number("claw")?);
+    let (hindfoot, hind_toe_spacing, claw_length_scale, mitten) = (limbs.number("hindfoot")?, limbs.number("toe_spacing")?, limbs.number("claw")?, limbs.number("mitten")?);
     limbs.done()?;
 
     let mut head = top.object("head")?;
@@ -182,6 +185,8 @@ fn fields(top: &mut Fields) -> Result<Species, String> {
     let mut eye = top.object("eye")?;
     let eye_scale = eye.number("scale")?;
     let eye_whole = eye.number("whole")?;
+    let eye_depth = eye.number("depth")?;
+    let eye_forward = eye.number("forward")?;
     let eye_round = eye.number("round")?;
     let (iris_value, iris_gold, lash_length) = (eye.number("iris_value")?, eye.number("iris_gold")?, eye.number("lash_length")?);
     let brows = eye.number("brow_vibrissae")?;
@@ -213,6 +218,8 @@ fn fields(top: &mut Fields) -> Result<Species, String> {
     let pile_mm = coat.number("pile_mm")?;
     let breast_tuft = coat.number("breast_tuft")?;
     let tip_band = coat.number("tip_band")?;
+    let pale_tips = coat.number("pale_tips")?;
+    let tousle = coat.number("tousle")?;
     let (cheek_nap, face_plush_mm, plantar_brush, pigment) = (coat.number("cheek_nap")?, coat.number("face_plush_mm")?, coat.number("plantar_brush")?, coat.number("pigment")?);
     let sole_tint = coat.number("sole_tint")?;
     if !(0.0..=1.0).contains(&sole_tint) {
@@ -228,7 +235,7 @@ fn fields(top: &mut Fields) -> Result<Species, String> {
     let mut zones = coat.object("brown_coat")?;
     let tones = Tones {
         back: zones.row("back")?, flank: zones.row("flank")?, limb: zones.row("limb")?,
-        cheek: zones.row("cheek")?, muzzle: zones.row("muzzle")?, eye_ring: zones.row("eye_ring")?, pale: zones.number("pale")?, limb_height: zones.number("limb_height")?, shoulder: zones.row("shoulder")?, pale_from: zones.number("pale_from")?, winter_gray: zones.number("winter_gray")?, winter_trunk: zones.row("winter_trunk")?, nose: zones.row("nose")?, nose_share: zones.number("nose_share")?, lip: zones.row("lip")?, lip_share: zones.number("lip_share")?, shoulder_share: zones.number("shoulder_share")?,
+        cheek: zones.row("cheek")?, muzzle: zones.row("muzzle")?, eye_ring: zones.row("eye_ring")?, pale: zones.number("pale")?, limb_height: zones.number("limb_height")?, shoulder: zones.row("shoulder")?, pale_from: zones.number("pale_from")?, pale_breast: zones.number("pale_breast")?, pale_ear: zones.number("pale_ear")?, winter_gray: zones.number("winter_gray")?, winter_trunk: zones.row("winter_trunk")?, nose: zones.row("nose")?, nose_share: zones.number("nose_share")?, lip: zones.row("lip")?, lip_share: zones.number("lip_share")?, shoulder_share: zones.number("shoulder_share")?,
     };
     zones.done()?;
     let mut rows = coat.object("coats")?;
@@ -243,9 +250,9 @@ fn fields(top: &mut Fields) -> Result<Species, String> {
 
     let shape = Morphology {
         dewlap: 0.,
-        head_weights, heads, lip_detail, scale, ear_tip_pigment, ear_tip_start, eye_scale, eye_whole, eye_round, ear_front_contrast, ear_flesh, trunk, hindfoot,
-        hind_toe_spacing, plantar_brush, sole_tint, claw_length_scale, ear: ear_length, ear_width, ear_tip_round, ear_disc, ear_side, ear_rim, ear_roll, ear_carriage, iris_value, iris_gold, face_marks, lash_length,
-        brow_vibrissae: brows as usize, whisker_length, whisker_dark, cheek_nap, breast_tuft, tip_band, face_plush_mm, winter_coat, trunk_wool, pile_mm, tail, skull_mm, skull_width_mm, body_depth, chest_width, loin_height, crouch, limbs: bones,
+        head_weights, heads, lip_detail, scale, ear_tip_pigment, ear_tip_start, eye_scale, eye_whole, eye_depth, eye_forward, eye_round, ear_front_contrast, ear_flesh, trunk, hindfoot,
+        hind_toe_spacing, plantar_brush, sole_tint, claw_length_scale, mitten, ear: ear_length, ear_width, ear_tip_round, ear_disc, ear_side, ear_rim, ear_roll, ear_carriage, iris_value, iris_gold, face_marks, lash_length,
+        brow_vibrissae: brows as usize, whisker_length, whisker_dark, cheek_nap, breast_tuft, tip_band, pale_tips, tousle, face_plush_mm, winter_coat, trunk_wool, pile_mm, tail, skull_mm, skull_width_mm, body_depth, chest_width, loin_height, haunch, belly, crouch, limbs: bones,
     };
     Ok(Species { id: String::new(), key, name, latin, breed, cite, url, swatch, shape, build, tones, coats, special, pigment })
 }
@@ -276,10 +283,10 @@ pub fn write(s: &Species) -> String {
         ("kind", &kind), ("cite", &s.cite), ("url", &s.url), ("swatch", &s.swatch)] {
         out += &format!("  \"{key}\": {},\n", json::quote(value));
     }
-    out += &format!("  \"size\": {{\"scale\": {}, \"trunk\": {}, \"body_depth\": {}, \"chest_width\": {}, \"loin_height\": {}, \"tail\": {}}},\n",
-        m.scale, m.trunk, m.body_depth, m.chest_width, m.loin_height, m.tail);
-    out += &format!("  \"limbs\": {{\"build\": {}, \"femur\": {}, \"hindfoot\": {}, \"toe_spacing\": {}, \"claw\": {}}},\n",
-        json::quote(&s.build), m.limbs.femur, m.hindfoot, m.hind_toe_spacing, m.claw_length_scale);
+    out += &format!("  \"size\": {{\"scale\": {}, \"trunk\": {}, \"body_depth\": {}, \"chest_width\": {}, \"loin_height\": {}, \"haunch\": {}, \"belly\": {}, \"tail\": {}}},\n",
+        m.scale, m.trunk, m.body_depth, m.chest_width, m.loin_height, m.haunch, m.belly, m.tail);
+    out += &format!("  \"limbs\": {{\"build\": {}, \"femur\": {}, \"hindfoot\": {}, \"toe_spacing\": {}, \"claw\": {}, \"mitten\": {}}},\n",
+        json::quote(&s.build), m.limbs.femur, m.hindfoot, m.hind_toe_spacing, m.claw_length_scale, m.mitten);
     let shares: Vec<String> = FAMILIES.iter().zip(m.head_weights).map(|(of, share)| format!("{}: {share}", json::quote(of.name))).collect();
     out += &format!("  \"head\": {{\n    \"family\": {{{}}},\n", shares.join(", "));
     out += &format!("    \"skull_mm\": {}, \"skull_width_mm\": {},\n", m.skull_mm, m.skull_width_mm);
@@ -287,18 +294,18 @@ pub fn write(s: &Species) -> String {
         out += &format!("    \"lip_detail\": {},\n", m.lip_detail);
     }
     out += &format!("    \"sections\": {{\n{}\n    }}\n  }},\n", tables.join(",\n"));
-    out += &format!("  \"eye\": {{\"scale\": {}, \"whole\": {}, \"round\": {}, \"iris_value\": {}, \"iris_gold\": {}, \"lash_length\": {}, \"brow_vibrissae\": {}}},\n",
-        m.eye_scale, m.eye_whole, m.eye_round, m.iris_value, m.iris_gold, m.lash_length, m.brow_vibrissae);
+    out += &format!("  \"eye\": {{\"scale\": {}, \"whole\": {}, \"depth\": {}, \"forward\": {}, \"round\": {}, \"iris_value\": {}, \"iris_gold\": {}, \"lash_length\": {}, \"brow_vibrissae\": {}}},\n",
+        m.eye_scale, m.eye_whole, m.eye_depth, m.eye_forward, m.eye_round, m.iris_value, m.iris_gold, m.lash_length, m.brow_vibrissae);
     out += &format!("  \"ear\": {{\"length\": {}, \"width\": {}, \"tip_round\": {}, \"disc\": {}, \"side\": {}, \"roll\": {}, \"carriage\": {}, \"tip_pigment\": {}, \"tip_start\": {}, \"front_contrast\": {}, \"flesh\": {}, \"rim\": {}}},\n",
         m.ear, m.ear_width, m.ear_tip_round, m.ear_disc, m.ear_side, m.ear_roll, m.ear_carriage, m.ear_tip_pigment, m.ear_tip_start, m.ear_front_contrast, m.ear_flesh, m.ear_rim);
     out += &format!("  \"whiskers\": {{\"length\": {}, \"dark\": {}}},\n", m.whisker_length, m.whisker_dark);
     out += &format!("  \"posture\": {{\"crouch\": {}}},\n", m.crouch);
-    out += &format!("  \"coat\": {{\n    \"winter_white\": {}, \"face_marks\": {}, \"trunk_wool\": {}, \"pile_mm\": {}, \"breast_tuft\": {}, \"tip_band\": {}, \"cheek_nap\": {}, \"face_plush_mm\": {}, \"plantar_brush\": {}, \"sole_tint\": {}, \"pigment\": {},\n",
-        m.winter_coat, m.face_marks, m.trunk_wool, m.pile_mm, m.breast_tuft, m.tip_band, m.cheek_nap, m.face_plush_mm, m.plantar_brush, m.sole_tint, s.pigment);
+    out += &format!("  \"coat\": {{\n    \"winter_white\": {}, \"face_marks\": {}, \"trunk_wool\": {}, \"pile_mm\": {}, \"breast_tuft\": {}, \"tip_band\": {}, \"pale_tips\": {}, \"tousle\": {}, \"cheek_nap\": {}, \"face_plush_mm\": {}, \"plantar_brush\": {}, \"sole_tint\": {}, \"pigment\": {},\n",
+        m.winter_coat, m.face_marks, m.trunk_wool, m.pile_mm, m.breast_tuft, m.tip_band, m.pale_tips, m.tousle, m.cheek_nap, m.face_plush_mm, m.plantar_brush, m.sole_tint, s.pigment);
     let t = &s.tones;
     out += &format!("    \"special\": [{}],\n", special.join(", "));
-    out += &format!("    \"brown_coat\": {{\"back\": [{}], \"flank\": [{}], \"limb\": [{}], \"cheek\": [{}], \"muzzle\": [{}], \"eye_ring\": [{}], \"pale\": {}, \"limb_height\": {}, \"shoulder\": [{}], \"shoulder_share\": {}, \"pale_from\": {}, \"winter_gray\": {}, \"winter_trunk\": [{}], \"nose\": [{}], \"nose_share\": {}, \"lip\": [{}], \"lip_share\": {}}},\n",
-        list(&t.back), list(&t.flank), list(&t.limb), list(&t.cheek), list(&t.muzzle), list(&t.eye_ring), t.pale, t.limb_height, list(&t.shoulder), t.shoulder_share, t.pale_from, t.winter_gray, list(&t.winter_trunk), list(&t.nose), t.nose_share, list(&t.lip), t.lip_share);
+    out += &format!("    \"brown_coat\": {{\"back\": [{}], \"flank\": [{}], \"limb\": [{}], \"cheek\": [{}], \"muzzle\": [{}], \"eye_ring\": [{}], \"pale\": {}, \"limb_height\": {}, \"shoulder\": [{}], \"shoulder_share\": {}, \"pale_from\": {}, \"pale_breast\": {}, \"pale_ear\": {}, \"winter_gray\": {}, \"winter_trunk\": [{}], \"nose\": [{}], \"nose_share\": {}, \"lip\": [{}], \"lip_share\": {}}},\n",
+        list(&t.back), list(&t.flank), list(&t.limb), list(&t.cheek), list(&t.muzzle), list(&t.eye_ring), t.pale, t.limb_height, list(&t.shoulder), t.shoulder_share, t.pale_from, t.pale_breast, t.pale_ear, t.winter_gray, list(&t.winter_trunk), list(&t.nose), t.nose_share, list(&t.lip), t.lip_share);
     out += &format!("    \"coats\": {{\n{}\n    }}\n  }}\n}}\n", coats.join(",\n"));
     out
 }
@@ -346,7 +353,7 @@ pub fn design(weights: &[u32]) -> Option<Morphology> {
     }
     inherit!(ears, ear, ear_width, ear_tip_round, ear_disc, ear_side, ear_rim,
         ear_roll, ear_carriage, ear_tip_pigment, ear_tip_start, ear_front_contrast, ear_flesh);
-    inherit!(face, head_weights, heads, eye_scale, eye_whole, eye_round, iris_value,
+    inherit!(face, head_weights, heads, eye_scale, eye_whole, eye_depth, eye_forward, eye_round, iris_value,
         iris_gold, lash_length, brow_vibrissae, whisker_length, whisker_dark,
         cheek_nap, lip_detail, face_marks);
     // Preserve dimensionless proportions even on a much smaller host.
@@ -358,14 +365,14 @@ pub fn design(weights: &[u32]) -> Option<Morphology> {
     // of the source rig, while normalized fleece vectors already fit.
     if let Some(row) = coat_row(weights, 3) {
         let fur = mix(row)?;
-        inherit!(fur, trunk_wool, cheek_nap, breast_tuft, plantar_brush);
+        inherit!(fur, trunk_wool, tousle, cheek_nap, breast_tuft, plantar_brush);
         let size = body.scale / fur.scale;
         body.pile_mm = fur.pile_mm * size;
         body.face_plush_mm = fur.face_plush_mm * size;
     }
     if let Some(row) = coat_row(weights, 4) {
         let zones = mix(row)?;
-        inherit!(zones, winter_coat, tip_band, face_marks, sole_tint,
+        inherit!(zones, winter_coat, tip_band, pale_tips, face_marks, sole_tint,
             ear_tip_pigment, ear_tip_start, ear_front_contrast);
     }
     Some(body)
@@ -427,6 +434,68 @@ pub fn coat(choice: usize, weights: &[u32]) -> Option<CoatState> {
     })
 }
 
+/// A coat variety that domestic rabbits come in, worn in place of the colours of the samples.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Variety {
+    /// Name in recipes and saved rabbits. Never changes.
+    pub id: String,
+    pub name: String,
+    /// One, two or three colours that stand for it in lists, from the most of the coat to the least.
+    pub swatch: Vec<String>,
+    /// Of these the ones that follow the build (how high the legs are coloured, where the belly begins) are left to the samples.
+    pub tones: Tones,
+    pub points: Points,
+}
+
+impl Variety {
+    /// The coat with this variety over it: one colour all year, whatever the samples wear.
+    pub fn on(&self, coat: CoatState) -> CoatState {
+        let build = coat.tones;
+        CoatState {
+            tones: Tones { limb_height: build.limb_height, pale_from: build.pale_from, ..self.tones },
+            points: self.points, brown: 1., gray: 0., blue: 0., buff: 0., pigment: 0., ..coat
+        }
+    }
+}
+
+/// The varieties, in the order of the file. Like the species files, one that cannot be read stops the program.
+pub fn varieties() -> &'static [Variety] {
+    static ALL: OnceLock<Vec<Variety>> = OnceLock::new();
+    ALL.get_or_init(|| read_varieties(include_str!("../varieties.json")).unwrap_or_else(|error| panic!("varieties.json: {error}")))
+}
+
+fn read_varieties(text: &str) -> Result<Vec<Variety>, String> {
+    let mut top = Fields::of(json::parse(text)?, "")?;
+    top.text("note")?;
+    let rows = top.array("varieties")?;
+    top.done()?;
+    rows.into_iter().map(|row| {
+        let mut v = Fields::of(row, "variety")?;
+        let id = v.text("id")?;
+        let name = v.text("name")?;
+        let swatch = v.array("swatch")?.into_iter().map(|c| match c { Value::Text(hex) => Ok(hex), _ => Err(format!("{id}: swatch: expected colours")) }).collect::<Result<Vec<_>, _>>()?;
+        let mut zones = v.object("zones")?;
+        let tones = Tones {
+            back: zones.row("back")?, flank: zones.row("flank")?, limb: zones.row("limb")?, cheek: zones.row("cheek")?, muzzle: zones.row("muzzle")?, eye_ring: zones.row("eye_ring")?,
+            nose: zones.row("nose")?, nose_share: zones.number("nose_share")?, lip: zones.row("lip")?, lip_share: zones.number("lip_share")?,
+            pale: zones.number("pale")?, pale_breast: zones.number("pale_breast")?, pale_ear: 0., shoulder_share: 0., winter_gray: 0., winter_trunk: [1.; 3], ..Tones::default()
+        };
+        zones.done()?;
+        let mut p = v.object("points")?;
+        let points = Points {
+            under: p.row("under")?, tick: p.number("tick")?, ear: p.row("ear")?, ear_share: p.number("ear_share")?, inner: p.row("inner")?, inner_share: p.number("inner_share")?,
+            mask: p.row("mask")?, mask_share: p.number("mask_share")?, mask_reach: p.number("mask_reach")?, tail: p.row("tail")?, tail_share: p.number("tail_share")?,
+            tan: p.row("tan")?, nape_share: p.number("nape_share")?, border_share: p.number("border_share")?,
+            iris: p.row("iris")?, iris_share: p.number("iris_share")?, pupil: p.row("pupil")?,
+        };
+        p.done()?;
+        v.done()?;
+        let shares = [tones.nose_share, tones.lip_share, tones.pale, tones.pale_breast, points.tick, points.ear_share, points.inner_share, points.mask_share, points.tail_share, points.nape_share, points.border_share, points.iris_share];
+        if shares.iter().any(|share| !(0. ..=1.).contains(share)) || points.mask_reach <= 0. { return Err(format!("{id}: a share is not between 0 and 1")); }
+        Ok(Variety { id, name, swatch, tones, points })
+    }).collect()
+}
+
 /// The catalogue as the JavaScript module the screen imports (`app/species.js`).
 pub fn javascript() -> String {
     let mut out = String::from(
@@ -440,6 +509,11 @@ pub fn javascript() -> String {
             "  {{id: \"{}\", name: \"{}\", latin: \"{}\", breed: {}, cite: \"{}\", url: \"{}\", swatch: \"{}\", coats: [{}]}},\n",
             s.id, s.name, s.latin, s.breed, s.cite, s.url, s.swatch, special.join(", ")
         );
+    }
+    out += "];\n/** The coat varieties of domestic rabbits, in the order of their numbers (app/varieties.json). */\nexport const varieties = [\n";
+    for v in varieties() {
+        let swatch: Vec<String> = v.swatch.iter().map(|c| format!("\"{c}\"")).collect();
+        out += &format!("  {{id: \"{}\", name: \"{}\", swatch: [{}]}},\n", v.id, v.name, swatch.join(", "));
     }
     out + "];\n"
 }
@@ -541,6 +615,23 @@ mod tests {
                     assert_eq!(state.brown,all()[(j+1)%n].coats[c].brown,"{}",host.id);
                 }
                 row[3*n..].fill(0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_variety_is_the_same_on_every_sample() {
+        for (i, v) in varieties().iter().enumerate() {
+            assert!(varieties()[i + 1..].iter().all(|w| w.id != v.id && w.name != v.name), "{}", v.id);
+            for s in all() {
+                let weights = only(&s.key).unwrap();
+                for choice in 0..COATS.len() {
+                    let worn = v.on(coat(choice, &weights).unwrap());
+                    assert_eq!((worn.brown, worn.gray, worn.blue, worn.buff, worn.pigment), (1., 0., 0., 0., 0.));
+                    assert_eq!((worn.tones.back, worn.points), (v.tones.back, v.points), "{} on {}", v.id, s.id);
+                    assert_eq!(worn.tones.pale_from, s.tones.pale_from);
+                    assert_eq!(Points::of(&worn.points.numbers()), worn.points);
+                }
             }
         }
     }

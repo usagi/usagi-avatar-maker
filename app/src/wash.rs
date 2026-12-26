@@ -84,7 +84,7 @@ impl Samples {
         // directions. Reserve the paraboloid drop at half a grid cell
         // along each, fading out at the two established ear postures.
         let arch = 4. * hang * (1. - hang);
-        let clearance = 0.012 + arch * 12. * 2. / (64. * 64.);
+        let clearance = 0.018 + arch * 12. * 2. / (64. * 64.);
         for v in paw {
             // Limit how much the forearm can pull the palm off a pendant ear.
             let proximal = v.bind[0] < (11 + 6 * j) as f32;
@@ -102,7 +102,7 @@ impl Samples {
                 }
             }
         }
-        let margin = 0.032 + (0.23 - 0.032) * (1. - hang);
+        let margin = 0.100 + (0.23 - 0.100) * (1. - hang);
         push.min(palm + margin).min(0.23)
     }
 }

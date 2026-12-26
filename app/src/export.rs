@@ -1,3 +1,5 @@
+//! Draw the guard hairs and tufts of a pet's coat into its colour, and keep the triangles of the ears short.
+//! Bake a named coat variety, solid or broken with white, with the same zones as the maker.
 //! Vary long wool reach and direction across atlas seams and trim
 //! the shader fringe near the eyes and ground, leaving the skin intact.
 //! Blend natural pigment along the seated shoulder before applying markings and hair detail.
@@ -120,6 +122,9 @@ const SHARES: [(&str, f32); 6] = [
     ("hairs", 0.09),
     ("claws_teeth", 0.05),
 ];
+
+/// Longest edge left on an ear, in model units. Its hair is short, and the blade is nearly flat.
+const EAR_EDGE: f32 = 0.07;
 
 /// Dense coat depth in metres. Extending all lilToon sheets together can
 /// read as a floating slab, so only sparse tips get additional reach.
@@ -282,6 +287,11 @@ pub struct Tones {
     /// downward part of its normal as the animal sits; the pale is full at 0.8, or 0.2 further on). A hare's begins as soon as the flank turns under (0.15); on
     /// a round trunk that lies low that would whiten the lower half of the flank.
     pub pale_from: f32,
+    /// How far the underside of the chest, from the forelegs on, takes part in that pale: 1 as white as the
+    /// belly, 0 the colour of the breast above it.
+    pub pale_breast: f32,
+    /// How far the white strip up one margin of the ear shows, 1 on a hare, 0 on an ear of one colour.
+    pub pale_ear: f32,
     /// How far the winter coat loses the colour of summer for the gray of its own brightness: 0
     /// the same colour all year, 1 gray. A pika is brown in summer and gray in winter.
     pub winter_gray: f32,
@@ -298,11 +308,11 @@ pub struct Tones {
 }
 impl Tones {
     /// How many numbers `numbers` gives.
-    pub const NUMBERS: usize = 37;
+    pub const NUMBERS: usize = 39;
     /// The coat of the mountain hare, read off photographs of it in summer.
     pub const MOUNTAIN_HARE: Self = Self {
         back: [0.42, 0.34, 0.27], flank: [0.42, 0.39, 0.36], limb: [0.59, 0.49, 0.39],
-        cheek: [0.44, 0.40, 0.36], muzzle: [0.57, 0.41, 0.26], eye_ring: [0.94, 0.88, 0.80], pale: 1., limb_height: 1., shoulder: [0.42, 0.39, 0.36], shoulder_share: 0., pale_from: 0.15, winter_gray: 0., winter_trunk: [1., 1., 1.], nose: [0.57, 0.41, 0.26], nose_share: 0., lip: [0.57, 0.41, 0.26], lip_share: 0.,
+        cheek: [0.44, 0.40, 0.36], muzzle: [0.57, 0.41, 0.26], eye_ring: [0.94, 0.88, 0.80], pale: 1., limb_height: 1., shoulder: [0.42, 0.39, 0.36], shoulder_share: 0., pale_from: 0.15, pale_breast: 1., pale_ear: 1., winter_gray: 0., winter_trunk: [1., 1., 1.], nose: [0.57, 0.41, 0.26], nose_share: 0., lip: [0.57, 0.41, 0.26], lip_share: 0.,
     };
     pub fn numbers(&self) -> [f32; Self::NUMBERS] {
         let mut out = [self.pale; Self::NUMBERS];
@@ -319,15 +329,66 @@ impl Tones {
         out[32] = self.nose_share;
         out[33..36].copy_from_slice(&self.lip);
         out[36] = self.lip_share;
+        out[37] = self.pale_breast;
+        out[38] = self.pale_ear;
         out
     }
     pub fn of(n: &[f32; Self::NUMBERS]) -> Self {
         let zone = |k: usize| [n[3 * k], n[3 * k + 1], n[3 * k + 2]];
-        Self { back: zone(0), flank: zone(1), limb: zone(2), cheek: zone(3), muzzle: zone(4), eye_ring: zone(5), pale: n[18], limb_height: n[19], shoulder: [n[20], n[21], n[22]], shoulder_share: n[23], pale_from: n[24], winter_gray: n[25], winter_trunk: [n[26], n[27], n[28]], nose: [n[29], n[30], n[31]], nose_share: n[32], lip: [n[33], n[34], n[35]], lip_share: n[36] }
+        Self { back: zone(0), flank: zone(1), limb: zone(2), cheek: zone(3), muzzle: zone(4), eye_ring: zone(5), pale: n[18], limb_height: n[19], shoulder: [n[20], n[21], n[22]], shoulder_share: n[23], pale_from: n[24], pale_breast: n[37], pale_ear: n[38], winter_gray: n[25], winter_trunk: [n[26], n[27], n[28]], nose: [n[29], n[30], n[31]], nose_share: n[32], lip: [n[33], n[34], n[35]], lip_share: n[36] }
     }
 }
 impl Default for Tones {
     fn default() -> Self { Self::MOUNTAIN_HARE }
+}
+
+/// What a named coat variety adds to the zones of `Tones`: the points of a sable or a Himalayan, the
+/// tan of an otter, the ticking of an agouti, and the colour of the eyes. The default adds nothing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Points {
+    /// The colour of the belly, the chin and the underside of the tail where `Tones::pale` shows it.
+    pub under: [f32; 3],
+    /// How strongly the coat is flecked with darker and lighter hair, 0 to 1.
+    pub tick: f32,
+    /// The back of the ear, and how far the colour shows; so with the mask, the tail and the inside of the ear.
+    pub ear: [f32; 3],
+    pub ear_share: f32,
+    /// A mask that spreads from the nose, `mask_reach` far in model units.
+    pub mask: [f32; 3],
+    pub mask_share: f32,
+    pub mask_reach: f32,
+    pub tail: [f32; 3],
+    pub tail_share: f32,
+    pub inner: [f32; 3],
+    pub inner_share: f32,
+    /// The nape behind the ears, and the same colour as a border between flank and belly.
+    pub tan: [f32; 3],
+    pub nape_share: f32,
+    pub border_share: f32,
+    /// The iris in place of the species' own, and the pupil (red where the eye has no pigment).
+    pub iris: [f32; 3],
+    pub iris_share: f32,
+    pub pupil: [f32; 3],
+}
+impl Default for Points {
+    fn default() -> Self {
+        Self { under: [1.; 3], tick: 0., ear: [0.; 3], ear_share: 0., mask: [0.; 3], mask_share: 0., mask_reach: 0.3, tail: [0.; 3], tail_share: 0.,
+            inner: [0.; 3], inner_share: 0., tan: [0.; 3], nape_share: 0., border_share: 0., iris: [0.; 3], iris_share: 0., pupil: [0.017, 0.014, 0.012] }
+    }
+}
+impl Points {
+    /// How many numbers `numbers` gives: nine vectors of four, as study.wgsl reads them (`scene.points`).
+    pub const NUMBERS: usize = 36;
+    pub fn numbers(&self) -> [f32; Self::NUMBERS] {
+        let rows = [(self.under, self.tick), (self.ear, self.ear_share), (self.mask, self.mask_share), (self.tail, self.tail_share), (self.inner, self.inner_share),
+            (self.tan, self.nape_share), (self.iris, self.iris_share), (self.pupil, self.mask_reach), ([self.border_share, 0., 0.], 0.)];
+        std::array::from_fn(|i| if i % 4 == 3 { rows[i / 4].1 } else { rows[i / 4].0[i % 4] })
+    }
+    pub fn of(n: &[f32; Self::NUMBERS]) -> Self {
+        let rgb = |k: usize| [n[4 * k], n[4 * k + 1], n[4 * k + 2]];
+        Self { under: rgb(0), tick: n[3], ear: rgb(1), ear_share: n[7], mask: rgb(2), mask_share: n[11], tail: rgb(3), tail_share: n[15], inner: rgb(4), inner_share: n[19],
+            tan: rgb(5), nape_share: n[23], iris: rgb(6), iris_share: n[27], pupil: rgb(7), mask_reach: n[31], border_share: n[32] }
+    }
 }
 
 /// The coat the rabbit is exported in: the maker's season controls at one moment.
@@ -352,6 +413,10 @@ pub struct CoatState {
     pub summer_colour: Option<[f32; 3]>,
     pub winter_colour: Option<[f32; 3]>,
     pub pattern: Option<u32>,
+    pub points: Points,
+    /// A broken coat: colour on the ears, round the eyes, over the nose and in patches down the back
+    /// that this number places, and white elsewhere.
+    pub broken: Option<u32>,
     /// Blaze width, height and lateral bias, then signed coverage (dark to white)
     /// on paired ears, forepaws and hind paws, animal left first.
     pub markings: [f32; 9],
@@ -407,8 +472,8 @@ fn hash(input: u32) -> u32 {
     x ^= x >> 15;
     x = x.wrapping_mul(2246822507);
     x ^ (x >> 16)
-}
-fn noise(p: Vec3) -> f32 {
+}
+pub(crate) fn noise(p: Vec3) -> f32 {
     let i = p.floor().as_ivec3();
     let t = (p - p.floor()).map(|v| v * v * (3. - 2. * v));
     let cell = |x: i32, y: i32, z: i32| {
@@ -515,6 +580,21 @@ fn layout_mask(m: &[f32; 20], p: Vec3, axis: [f32; 4]) -> f32 {
     mask
 }
 
+/// Where a broken coat keeps its colour, 0 to 1, off the ears. The same as `broken_colour` in study.wgsl.
+fn broken_colour(seed: u32, p: Vec3, axis: [f32; 4], tail: f32) -> f32 {
+    let h = hash(seed);
+    let offset = Vec3::new((h & 1023) as f32, ((h >> 10) & 1023) as f32, (h >> 20) as f32) * 0.125;
+    let edge = 0.030 * (noise(p * 27. + offset) - 0.5);
+    // Whole patches over the nose and both whisker pads, open at the mouth, and round each eye.
+    let nose = 0.160 - Vec3::new(1.0 * (p.x - 1.18), 1.15 * (p.y - 1.13), 0.58 * p.z).length();
+    let eye = (0.088 - Vec2::new(0.80 * (p.x - axis[0]), p.y - axis[1]).length()).min(p.z.abs() - 0.07);
+    let head = smoothstep(-0.012, 0.012, nose.max(eye) + edge) * smoothstep(0.60, 0.70, p.x) * smoothstep(0.90, 0.98, p.y);
+    // Patches down the back and the sides, closer together along the spine.
+    let field = noise(p * 2.7 + offset) + 0.13 * noise(p * 9. + offset) + 0.42 * (p.y - 0.86) - 0.55 * smoothstep(0.30, 0.62, p.x);
+    let back = smoothstep(0.52, 0.57, field) * smoothstep(0.34, 0.46, p.y);
+    head.max(back).max(tail)
+}
+
 /// What the coat reads at a point of the skin. Every field blends linearly
 /// across a face, so a texel can be shaded like a vertex of the maker.
 pub(crate) struct ShoulderPatch {
@@ -615,13 +695,18 @@ struct Follicle {
     lumen: f32,
     /// Along the ear from its base to its tip, on the ears only.
     along: f32,
+    /// Share of the bones of the forelegs and the hind feet, and that of the thighs and shins.
+    leg: f32,
+    thigh: f32,
+    /// Height in the pose of the export.
+    height: f32,
 }
 
 /// The iris and pupil at a point of the corneal cap, as the maker's `eye_color`
 /// shows them to a viewer looking straight down the surface normal there.
 /// The maker refracts the actual view ray and adds the reflection of the sky
 /// and a lamp; a baked texture cannot follow the viewer, so those are left to the material.
-fn iris_colour(uv: Vec2, [value, gold]: [f32; 2]) -> Vec3 {
+fn iris_colour(uv: Vec2, [value, gold]: [f32; 2], points: &Points) -> Vec3 {
     let stretch = (1. + 0.72 * 0.72 * uv.length_squared()).sqrt();
     let travel = (0.11 + 0.10 * (1. - uv.length_squared()).max(0.)) / (1. / stretch).max(0.28);
     let iris = uv - travel * 0.72 * uv / stretch;
@@ -634,8 +719,9 @@ fn iris_colour(uv: Vec2, [value, gold]: [f32; 2]) -> Vec3 {
     let relief = (-((r - collar) / 0.051).powi(2)).exp();
     let dark = Vec3::new(0.145, 0.083, 0.043).lerp(Vec3::new(0.21, 0.16, 0.045), gold);
     let light = Vec3::new(0.43, 0.29, 0.15).lerp(Vec3::new(0.60, 0.47, 0.13), gold);
-    let bronze = dark.lerp(light, (0.54 * sector + 0.44 * strands + 0.14 * relief).clamp(0., 1.));
-    Vec3::new(0.017, 0.014, 0.012).lerp(bronze * value, smoothstep(0.466, 0.496, r)) * (1. - 0.44 * smoothstep(0.79, 1.03, r))
+    let grain = (0.54 * sector + 0.44 * strands + 0.14 * relief).clamp(0., 1.);
+    let bronze = (dark.lerp(light, grain) * value).lerp(Vec3::from(points.iris) * (0.62 + 0.76 * grain), points.iris_share);
+    Vec3::from(points.pupil).lerp(bronze, smoothstep(0.466, 0.496, r)) * (1. - 0.44 * smoothstep(0.79, 1.03, r))
 }
 
 /// Skin made around a posed skeleton keeps, for the coat's colour and length, where each point
@@ -786,6 +872,9 @@ impl Follicle {
         let tag = v.eye_uv_side[2];
         let groom = Vec3::from_array(v.groom);
         let toe = |bone: f32| (19. ..=22.).contains(&bone) || (28. ..=31.).contains(&bone);
+        let share = |of: &dyn Fn(u32) -> bool| if matches!(tag, 0. | 3.) {
+            (if of(a as u32) { 1. - t } else { 0. }) + if of(b as u32) { t } else { 0. }
+        } else { 0. };
         Self {
             shoulder: glam::Vec4::ZERO,
             fringe: 1.,
@@ -809,12 +898,15 @@ impl Follicle {
                 cuff * smoothstep(0.14, 0.55, (std::f32::consts::TAU * v.eye_uv_side[0]).sin())
             } else { 0. },
             along: v.eye_uv_side[1],
+            leg: share(&|bone| matches!(bone, 8..=11 | 14..=17 | 19..=36)),
+            thigh: share(&|bone| matches!(bone, 6 | 7 | 12 | 13)),
+            height: v.p[1],
         }
     }
     fn blend(of: [&Self; 3], w: [f32; 3]) -> Self {
         let v = |f: fn(&Self) -> Vec3| f(of[0]) * w[0] + f(of[1]) * w[1] + f(of[2]) * w[2];
         let s = |f: fn(&Self) -> f32| f(of[0]) * w[0] + f(of[1]) * w[1] + f(of[2]) * w[2];
-        Self { tip_room: s(|f| f.tip_room), fringe: s(|f| f.fringe), shoulder: of[0].shoulder*w[0] + of[1].shoulder*w[1] + of[2].shoulder*w[2], p: v(|f| f.p), n: v(|f| f.n).normalize_or_zero(), c: v(|f| f.c), rest: v(|f| f.rest).normalize_or_zero(), groom: v(|f| f.groom), coated: s(|f| f.coated), tail: s(|f| f.tail), between: s(|f| f.between), shaft: s(|f| f.shaft), ear: s(|f| f.ear), rim: s(|f| f.rim), edge: s(|f| f.edge), lumen: s(|f| f.lumen), along: s(|f| f.along) }
+        Self { tip_room: s(|f| f.tip_room), fringe: s(|f| f.fringe), shoulder: of[0].shoulder*w[0] + of[1].shoulder*w[1] + of[2].shoulder*w[2], p: v(|f| f.p), n: v(|f| f.n).normalize_or_zero(), c: v(|f| f.c), rest: v(|f| f.rest).normalize_or_zero(), groom: v(|f| f.groom), coated: s(|f| f.coated), tail: s(|f| f.tail), between: s(|f| f.between), shaft: s(|f| f.shaft), ear: s(|f| f.ear), rim: s(|f| f.rim), edge: s(|f| f.edge), lumen: s(|f| f.lumen), along: s(|f| f.along), leg: s(|f| f.leg), thigh: s(|f| f.thigh), height: s(|f| f.height) }
     }
     /// Share of the summer coat here: the season, or the patches of a molt.
     fn summer(&self, state: &CoatState) -> f32 {
@@ -837,8 +929,8 @@ impl Follicle {
             let limb = 1. - smoothstep(0.25 * state.tones.limb_height, 0.62 * state.tones.limb_height, p.y);
             // On the head and the front of the chest only skin that faces straight down is pale.
             let fore = smoothstep(0.52, 0.70, p.x);
-            let under = ventral + (smoothstep(0.60, 0.95, -n.y) - ventral) * fore;
             let face = smoothstep(0.62, 0.74, p.x) * smoothstep(0.90, 1.00, p.y) * (1. - self.ear);
+            let under = (ventral + (smoothstep(0.60, 0.95, -n.y) - ventral) * fore) * (1. - (1. - state.tones.pale_breast) * smoothstep(0.16, 0.44, p.x) * (1. - face));
             let chin = face * smoothstep(1.12, 1.22, p.x) * (1. - smoothstep(1.04, 1.09, p.y));
             // A white strip runs up one margin of the ear, just inside the rim, and stops short of the black tip.
             let margin = self.ear * smoothstep(0.88, 0.98, self.rim) * (1. - smoothstep(0.62, 0.80, self.along));
@@ -846,7 +938,7 @@ impl Follicle {
             let zone = Vec3::from_array;
             // The pad of the nose keeps its own colour, also where its folds face down.
             let pad = tones.nose_share * face * smoothstep(1.16, 1.20, p.x) * (-(p.z / 0.045).powi(2)).exp() * smoothstep(1.09, 1.11, p.y) * (1. - smoothstep(1.155, 1.185, p.y));
-            let pale = tones.pale * (1. - pad) * margin.max((1. - self.ear) * self.tail.max(chin.max(under * fore.max(1. - limb))));
+            let pale = tones.pale * (1. - pad) * (margin * tones.pale_ear).max((1. - self.ear) * self.tail.max(chin.max(under * fore.max(1. - limb))));
             // Zones of the summer face: a tawny muzzle, greyer cheeks, a cream ring round the eye;
             // the ring is narrow towards the nose and broad behind.
             let aside = smoothstep(0.06, 0.14, p.z.abs());
@@ -878,6 +970,14 @@ impl Follicle {
             let foot = 1. - smoothstep(0.16, 0.30, p.y);
             let tan = mix(Vec3::new(0.58, 0.56, 0.54), Vec3::new(0.53, 0.48, 0.40), smoothstep(1.0, 1.2, p.x));
             let gray = mix(mix(Vec3::new(0.60, 0.60, 0.70), tan, face), Vec3::new(0.94, 0.88, 0.80), ring);
+            let points = &state.points;
+            let muzzle_distance = Vec3::new(p.x - 1.20, p.y - 1.12, 0.8 * p.z).length() + 0.05 * (noise(p * 17.) - 0.5);
+            // A small mark ends in a line, a mask over the whole face fades out.
+            let soft = smoothstep(0.20, 0.40, points.mask_reach);
+            let mask = points.mask_share * face * (1. - smoothstep((0.85 - 0.20 * soft) * points.mask_reach, (1.12 + 0.18 * soft) * points.mask_reach, muzzle_distance));
+            let brown = mix(brown, zone(points.mask), mask);
+            let brown = mix(brown, zone(points.ear), points.ear_share * self.ear);
+            let brown = mix(brown, zone(points.inner), points.inner_share * self.lumen);
             let shade = mix(brown, gray, gray_share);
             // The ear stays white above its tan base; its black tip is in the base colour.
             let white = pale.max(gray_share * (self.ear * smoothstep(0.10, 0.30, self.along)).max((1. - self.ear) * limb.max(breast)))
@@ -890,7 +990,15 @@ impl Follicle {
             let wintry = state.tones.winter_gray * (1. - summer);
             let shade = mix(shade, Vec3::splat(shade.dot(Vec3::new(0.299, 0.587, 0.114))), wintry)
                 * mix(Vec3::ONE, Vec3::from(state.tones.winter_trunk), wintry * (1. - fore) * (1. - limb) * (1. - self.ear));
-            coat *= mix(Vec3::ONE, mix(shade, Vec3::ONE, white), dyed * season);
+            let under = zone(points.under);
+            let worn = mix(shade, mix(under, Vec3::ONE, ((white - pale) / white.max(1e-4)).clamp(0., 1.)), white);
+            // The nape behind the ears, and the line between the flank and the belly.
+            let nape = points.nape_share * (1. - self.ear) * smoothstep(0.40, 0.50, p.x) * (1. - smoothstep(0.62, 0.72, p.x))
+                * smoothstep(1.02, 1.12, p.y) * (1. - smoothstep(0.05, 0.13, p.z.abs()));
+            let border = points.border_share * (1. - self.ear) * (1. - self.tail) * (4. * pale * (1. - pale)).clamp(0., 1.);
+            let worn = mix(worn, zone(points.tan), nape.max(border));
+            let worn = mix(worn, zone(points.tail), points.tail_share * self.tail * smoothstep(-0.55, 0.05, n.y));
+            coat *= mix(Vec3::ONE, worn, dyed * season);
         }
         coat = mix(coat, Vec3::new(0.86, 0.83, 0.77), self.edge);
         if state.blue > 0. {
@@ -927,6 +1035,11 @@ impl Follicle {
         let (warm, warm_share) = chosen(state.summer_colour, summer);
         let (cold, cold_share) = chosen(state.winter_colour, 1. - summer);
         coat = coat * (1. - warm_share - cold_share) + c * (warm + cold);
+        if let Some(seed) = state.broken {
+            if self.ear < 0.5 && self.coated > 0. {
+                coat = mix(c * Vec3::new(0.99, 0.98, 0.95), coat, broken_colour(seed, p, frame.axis, self.tail));
+            }
+        }
         if let Some(seed) = state.pattern {
             let h = hash(seed);
             let offset = Vec3::new((h & 1023) as f32, ((h >> 10) & 1023) as f32, (h >> 20) as f32) * 0.125;
@@ -952,15 +1065,81 @@ impl Follicle {
     /// and darker flecks, drawn out along the lay of the trunk coat, and white hair shows none.
     /// The same two layers of noise as the fragment stage of study.wgsl. A layer whose flecks
     /// would be narrower than about three texels is left out, since it would only alias.
-    fn flecked(&self, state: &CoatState, frame: CoatFrame, texels_per_unit: f32) -> Vec3 {
+    /// The ears carry none of it, as on screen.
+    fn flecked(&self, state: &CoatState, frame: CoatFrame, texels_per_unit: f32, hair: Hair) -> Vec3 {
         let colour = self.colour(state, frame);
         if self.groom.length_squared() < 1e-9 { return colour; }
         let p = self.p;
-        let pigment = 1. - smoothstep(0.30, 0.70, colour.max_element());
+        let trunk = (1. - self.ear) * (1. - self.shaft);
+        let pigment = trunk * (1. - smoothstep(0.30, 0.70, colour.max_element())).max(state.points.tick * (1. - smoothstep(0.70, 0.84, colour.min_element())));
         let q = Vec3::new(0.32 * p.x, p.y - 0.25 * p.x, p.z.abs() + 0.15 * p.x);
         let layer = |frequency: f32, depth: f32| depth * smoothstep(2., 4., texels_per_unit / frequency) * (noise(q * frequency) - 0.5);
-        colour * (1. + pigment * (layer(88., 0.75) + layer(245., 0.45)))
+        self.laid(colour * (1. + pigment * (layer(88., 0.75) + layer(245., 0.45))), trunk, texels_per_unit, hair)
     }
+    /// The pale-tipped guard hairs and the overlapping tufts of a pet's coat, as the fragment stage
+    /// of study.wgsl draws them (`scene.paleTips`, `scene.paleEar.y`). A streak is at least three
+    /// texels wide, so it is drawn a little broader and longer here than on screen. There the cards
+    /// break the pattern up as well; on a plain surface it is held back, or it reads as camouflage.
+    /// What faces forward below the head is combed down. The legs carry faint streaks alone: tufts
+    /// laid out for the trunk would ring a stretched arm and a bent knee. The thigh of a rabbit on
+    /// four feet is part of its flank, that of a standing one is a leg.
+    fn laid(&self, colour: Vec3, trunk: f32, texels_per_unit: f32, hair: Hair) -> Vec3 {
+        if trunk <= 0. || hair.pale_tips.max(hair.tousle) <= 0. { return colour; }
+        let front = smoothstep(0.45, 0.75, self.rest.x) * (1. - smoothstep(0.80, 0.95, self.p.x) * smoothstep(0.86, 0.96, self.p.y));
+        // The hip and the shoulder follow the thigh and the arm but lie on the trunk.
+        let knee = hair.leg.map_or(0., |[knee, hip]| self.thigh * (1. - smoothstep(knee + 0.4 * (hip - knee), hip, self.height)));
+        let leg = smoothstep(0.35, 0.90, self.leg * (1. - smoothstep(0.58, 0.80, self.p.y)) + knee);
+        let down = leg.max(front);
+        let lay = |down| self.lay(colour, trunk, texels_per_unit, hair, down, leg);
+        if down <= 0. { return lay(false); }
+        if down >= 1. { return lay(true); }
+        lay(false).lerp(lay(true), down)
+    }
+    /// `laid` along the trunk or straight down.
+    fn lay(&self, colour: Vec3, trunk: f32, texels_per_unit: f32, hair: Hair, down: bool, leg: f32) -> Vec3 {
+        let (p, mut colour) = (self.p, colour);
+        // White has no room to grow lighter: a full pattern would clip into patches.
+        let trunk = trunk * (1. - 0.5 * smoothstep(0.70, 0.90, colour.min_element()));
+        let z = p.z.abs();
+        let across = p.y - (0.25 + 0.28 * smoothstep(0.09, 0.28, z)) * p.x + 0.010 * noise(p * 21.);
+        let across = if down { p.x + 0.10 * p.y + 0.010 * noise(p * 21.) } else { across };
+        let length = if down { p.y } else { p.x + 0.4 * p.y };
+        let depth = if down { z } else { z + 0.15 * p.x };
+        let guard = Vec3::new(across * 330., length * 17., depth * if down { 330. } else { 180. });
+        let fit = |finest: f32| (texels_per_unit / (3. * finest)).min(1.);
+        let narrowed = |scale: f32| guard * Vec3::new(fit(330. * scale), 1., fit(if down { 330. } else { 180. } * scale)) * scale;
+        if hair.pale_tips > 0. {
+            let body = smoothstep(0.10, 0.24, p.y) * (1. - 0.75 * smoothstep(0.70, 0.84, p.x) * smoothstep(0.92, 1.02, p.y));
+            let streak = smoothstep(0.42, 0.80, noise(narrowed(1.))) - 0.33;
+            let ground = noise(Vec3::new(across * 26., if down { p.y } else { p.x } * 7., z * 17.)) - 0.5;
+            let show = trunk * hair.pale_tips * body * (1. - 0.75 * leg);
+            colour *= 1. + show * (0.27 * streak + 0.14 * (1. - leg) * ground);
+            colour *= Vec3::ONE + Vec3::new(0., 0.07, 0.18) * (show * streak).clamp(0., 1.);
+        }
+        if hair.tousle > 0. {
+            let head = smoothstep(0.62, 0.78, p.x) * smoothstep(0.92, 1.04, p.y);
+            let lid = smoothstep(1.1, 1.9, Vec2::new((p.x - 0.863) / 0.128, (p.y - 1.278) / 0.102).length()).max(1. - smoothstep(0.05, 0.09, z));
+            let tufts = if hair.leg.is_some() { 0.30 } else { 0.45 } * trunk * (1. - leg) * hair.tousle * (1. - hair.wool) * smoothstep(0.14, 0.30, p.y) * (1. - 0.45 * head)
+                * (1. - smoothstep(0.96, 1.10, p.x) * smoothstep(0.86, 0.96, p.y)) * lid;
+            let run = if down { -p.y } else { -0.80 * p.x - 0.60 * p.y };
+            let row = Vec3::new(across * 23., run * 5., depth * 19.);
+            let hairs = noise(narrowed(0.8)) - 0.5;
+            let phase = (run * (8.5 + 9. * head) + 2.6 * noise(row) + 0.9 * noise(row * 2.3) + 0.22 * hairs).rem_euclid(1.);
+            let shingle = smoothstep(0., 0.74, phase) * (1. - smoothstep(0.80, 1., phase));
+            colour *= 1. + tufts * (0.35 + 0.65 * noise(row * 0.7 + 7.)) * (0.60 * shingle - 0.24);
+            colour *= Vec3::ONE + Vec3::new(0.03, 0.09, 0.18) * (tufts * shingle);
+        }
+        colour
+    }
+}
+
+/// How the hair of the species is drawn into the colour of the coat.
+#[derive(Clone, Copy)]
+struct Hair {
+    /// `Morphology::pale_tips`, `Morphology::tousle` and the share of long wool, 0 to 1 each.
+    pale_tips: f32, tousle: f32, wool: f32,
+    /// Heights of the knee and the hip of a rabbit that stands on its hind feet.
+    leg: Option<[f32; 2]>,
 }
 
 /// Textures of one export: colours are sRGB, the other two are data.
@@ -1037,7 +1216,11 @@ impl ExportModel {
         let (corners, follicles, charts, _) = gather(0);
         let longest = follicles.iter().flatten().map(|f| f.length(state)).fold(1e-6, f32::max).min(self.fur_cap);
         let size = self.atlases[0].size;
-        let (coat, twice) = finish(bake::draw(size, &corners, |f, w| rgb(at(&follicles, f, w).flecked(state, self.frame, self.atlases[0].texels_per_unit))));
+        let hair = Hair { pale_tips: self.morphology.pale_tips, tousle: self.morphology.tousle, wool, leg: self.stance.as_ref().map(|s| {
+            let (_, _, hip, knee) = &s.bones[s.index[6] as usize];
+            [knee.y, hip.y]
+        }) };
+        let (coat, twice) = finish(bake::draw(size, &corners, |f, w| rgb(at(&follicles, f, w).flecked(state, self.frame, self.atlases[0].texels_per_unit, hair))));
         let (length, _) = finish(bake::draw(size, &corners, |f, w| {
             let here = at(&follicles, f, w);
             let base = self.fur_cap / (1. + TIP_GAIN * wool);
@@ -1069,7 +1252,7 @@ impl ExportModel {
         }));
         let (corners, follicles, _, corneas) = gather(1);
         let (parts, twice_parts) = finish(bake::draw(self.atlases[1].size, &corners, |f, w| rgb(match corneas[f] {
-            Some([a, b, c]) => iris_colour((a * w[0] + b * w[1] + c * w[2]) / 0.85, self.iris),
+            Some([a, b, c]) => iris_colour((a * w[0] + b * w[1] + c * w[2]) / 0.85, self.iris, &state.points),
             None => at(&follicles, f, w).colour(state, self.frame),
         })));
         Textures { coat, length, lay, parts, longest, overlaps: [twice, twice_parts] }
@@ -1088,7 +1271,7 @@ impl ExportModel {
             let first = (vertices.len() / 9) as u32;
             for v in &part.vertices {
                 let [u, w, tag] = v.eye_uv_side;
-                let colour = if tag.abs() == 1. { iris_colour(Vec2::new(u, w) / 0.85, self.iris) } else { Follicle::of(v).colour(state, self.frame) };
+                let colour = if tag.abs() == 1. { iris_colour(Vec2::new(u, w) / 0.85, self.iris, &state.points) } else { Follicle::of(v).colour(state, self.frame) };
                 vertices.extend(v.p.iter().chain(&v.n).chain(&colour.to_array()));
             }
             triangles.extend(part.indices.iter().map(|i| first + i));
@@ -1251,7 +1434,7 @@ impl ExportModel {
             let target = (budget as f32 * share) as usize;
             // Lids are judged open and closed, so the closed lid stays smooth.
             let closed: Vec<Vec3> = welded.iter().zip(&positions).map(|(v, &p)| p + shape_offsets(v)[0]).collect();
-            let kept = simplify::reduce_poses(&[&positions, &closed], &triangles, target, |i| importance(&welded[i]));
+            let kept = simplify::reduce_poses(&[&positions, &closed], &triangles, target, if name == "ears" { EAR_EDGE } else { f32::INFINITY }, |i| importance(&welded[i]));
             // Drop the vertices nothing refers to any more.
             let mut remap = vec![u32::MAX; welded.len()];
             let mut vertices = Vec::new();
@@ -1664,13 +1847,37 @@ mod tests {
     }
 
     #[test]
+    fn a_pets_coat_is_drawn_with_its_hair_and_keeps_its_colour() {
+        let m = crate::species::shape("lop").unwrap();
+        let mut model = ExportModel::build(&m, 40000);
+        let ears = model.parts.iter().find(|p| p.name == "ears").unwrap();
+        for t in ears.indices.chunks_exact(3) {
+            let p = [0, 1, 2].map(|k| Vec3::from_array(ears.vertices[t[k] as usize].p));
+            assert!((0..3).all(|k| p[k].distance(p[(k + 1) % 3]) <= EAR_EDGE + 1e-6), "a sliver on the ear");
+        }
+        let state = CoatState { brown: 1., ..CoatState::default() };
+        let drawn = model.bake(&state).coat;
+        (model.morphology.pale_tips, model.morphology.tousle) = (0., 0.);
+        let plain = model.bake(&state).coat;
+        let (mut sum, mut changed, mut count) = ([0f64; 2], 0, 0);
+        for (a, b) in drawn.rgba.chunks_exact(4).zip(plain.rgba.chunks_exact(4)) {
+            if b[3] == 0 { continue; }
+            sum[0] += f64::from(a[1]);
+            sum[1] += f64::from(b[1]);
+            changed += usize::from(a[1].abs_diff(b[1]) > 4);
+            count += 1;
+        }
+        assert!((sum[0] / sum[1] - 1.).abs() < 0.03, "the hair shifts the colour by {}", sum[0] / sum[1]);
+        assert!(changed * 4 > count, "only {changed} of {count} texels carry hair");
+    }
+    #[test]
     fn iris_has_a_dark_pupil_inside_a_brighter_ring() {
-        let pupil = iris_colour(Vec2::ZERO, [1., 0.25]);
-        let ring = iris_colour(Vec2::new(0.75, 0.), [1., 0.25]);
+        let pupil = iris_colour(Vec2::ZERO, [1., 0.25], &Points::default());
+        let ring = iris_colour(Vec2::new(0.75, 0.), [1., 0.25], &Points::default());
         assert!(pupil.max_element() < 0.02, "{pupil}");
         assert!(ring.x > 0.1 && ring.x > ring.z, "{ring}");
         // A darker iris keeps the pupil and dims the ring.
-        assert!(iris_colour(Vec2::new(0.75, 0.), [0.2, 0.25]).x < ring.x * 0.3);
+        assert!(iris_colour(Vec2::new(0.75, 0.), [0.2, 0.25], &Points::default()).x < ring.x * 0.3);
     }
 
     #[test]
@@ -1880,6 +2087,7 @@ mod tests {
             ("mountain", crate::species::shape("mountain").unwrap()),
             ("snowshoe", crate::species::shape("snowshoe").unwrap()),
             ("pika", crate::species::shape("pika").unwrap()),
+            ("dwarf", crate::species::shape("dwarf").unwrap()),
             ("lop-eye130", lop_big_eye),
         ];
         for (label, m) in cases {

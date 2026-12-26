@@ -7,8 +7,8 @@
   "cite": "Young ほか 2014（四肢の骨）、Howell 1919（頭骨）",
   "url": "https://doi.org/10.1111/joa.12220",
   "swatch": "#a8845c",
-  "size": {"scale": 0.3, "trunk": 0.68, "body_depth": 0.39, "chest_width": 0.29, "loin_height": 1.1568, "tail": 0},
-  "limbs": {"build": "pika", "femur": 0.4477, "hindfoot": 0.25, "toe_spacing": 0.06, "claw": 1},
+  "size": {"scale": 0.3, "trunk": 0.68, "body_depth": 0.39, "chest_width": 0.29, "loin_height": 1.1568, "haunch": 0, "belly": 0, "tail": 0},
+  "limbs": {"build": "pika", "femur": 0.4477, "hindfoot": 0.25, "toe_spacing": 0.06, "claw": 1, "mitten": 0},
   "head": {
     "family": {"hare": 1, "domestic": 0},
     "skull_mm": 43.5, "skull_width_mm": 21.5,
@@ -34,14 +34,14 @@
       }
     }
   },
-  "eye": {"scale": 0.78, "whole": 1, "round": 1, "iris_value": 0.14, "iris_gold": 0, "lash_length": 0, "brow_vibrissae": 2},
+  "eye": {"scale": 0.78, "whole": 1, "depth": 0, "forward": 0, "round": 1, "iris_value": 0.14, "iris_gold": 0, "lash_length": 0, "brow_vibrissae": 2},
   "ear": {"length": 0.21, "width": 0.165, "tip_round": 0, "disc": 1, "side": 1, "roll": 0, "carriage": 0, "tip_pigment": 0, "tip_start": 1, "front_contrast": 1, "flesh": 0.28, "rim": 1},
   "whiskers": {"length": 2, "dark": 1},
   "posture": {"crouch": 1},
   "coat": {
-    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 22.5, "breast_tuft": 0, "tip_band": 1, "cheek_nap": 0.048, "face_plush_mm": 3.4, "plantar_brush": 0, "sole_tint": 0, "pigment": 0,
+    "winter_white": 0, "face_marks": 0, "trunk_wool": 0, "pile_mm": 22.5, "breast_tuft": 0, "tip_band": 1, "pale_tips": 0, "tousle": 0, "cheek_nap": 0.048, "face_plush_mm": 3.4, "plantar_brush": 0, "sole_tint": 0, "pigment": 0,
     "special": [],
-    "brown_coat": {"back": [0.46, 0.43, 0.39], "flank": [0.5, 0.48, 0.45], "limb": [0.74, 0.68, 0.58], "cheek": [0.69, 0.61, 0.51], "muzzle": [0.7, 0.64, 0.55], "eye_ring": [0.63, 0.56, 0.47], "pale": 0.6, "limb_height": 0.55, "shoulder": [0.7, 0.61, 0.48], "shoulder_share": 1, "pale_from": 0.8, "winter_gray": 1, "winter_trunk": [0.91, 0.96, 1.1], "nose": [0.42, 0.42, 0.4], "nose_share": 1, "lip": [0.7, 0.68, 0.64], "lip_share": 1},
+    "brown_coat": {"back": [0.46, 0.43, 0.39], "flank": [0.5, 0.48, 0.45], "limb": [0.74, 0.68, 0.58], "cheek": [0.69, 0.61, 0.51], "muzzle": [0.7, 0.64, 0.55], "eye_ring": [0.63, 0.56, 0.47], "pale": 0.6, "limb_height": 0.55, "shoulder": [0.7, 0.61, 0.48], "shoulder_share": 1, "pale_from": 0.8, "pale_breast": 1, "pale_ear": 1, "winter_gray": 1, "winter_trunk": [0.91, 0.96, 1.1], "nose": [0.42, 0.42, 0.4], "nose_share": 1, "lip": [0.7, 0.68, 0.64], "lip_share": 1},
     "coats": {
       "winter": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 0},
       "summer": {"brown": 1, "gray": 0, "buff": 0, "blue": 0, "shortening": 1},

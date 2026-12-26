@@ -1,3 +1,4 @@
+//! Optionally keep every edge under a given length.
 //! Keep weld candidates in compact spatial buckets with deterministic tie breaking.
 //! Welding and triangle reduction for the export mesh.
 //!
@@ -96,12 +97,14 @@ impl Ord for Candidate {
 /// `weight` scales the error of the surface around a vertex: larger keeps more detail there.
 /// Returns the remaining triangles, indexing the original points.
 pub fn reduce(points: &[Vec3], triangles: &[[u32; 3]], target: usize, weight: impl Fn(usize) -> f32) -> Vec<[u32; 3]> {
-    reduce_poses(&[points], triangles, target, weight)
+    reduce_poses(&[points], triangles, target, f32::INFINITY, weight)
 }
 
 /// `reduce` for a surface that is also shown deformed: each pose lists every
 /// vertex, the error is summed over the poses and no face may turn over in any.
-pub fn reduce_poses(poses: &[&[Vec3]], triangles: &[[u32; 3]], target: usize, weight: impl Fn(usize) -> f32) -> Vec<[u32; 3]> {
+/// No edge grows past `reach` in the first pose: short hair is grown from the edges, and a flat
+/// blade left with a few long slivers would show it as stripes.
+pub fn reduce_poses(poses: &[&[Vec3]], triangles: &[[u32; 3]], target: usize, reach: f32, weight: impl Fn(usize) -> f32) -> Vec<[u32; 3]> {
     let count = poses[0].len();
     let mut tris: Vec<[u32; 3]> = triangles.iter().copied().filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2]).collect();
     let mut alive = vec![true; tris.len()];
@@ -203,6 +206,11 @@ pub fn reduce_poses(poses: &[&[Vec3]], triangles: &[[u32; 3]], target: usize, we
             .flat_map(|&i| tris[i as usize])
             .any(|w| w != c.from && w != c.to && !opposite[..shared].contains(&w) && neighbours.binary_search(&w).is_ok());
         if pinch { continue; }
+        let kept = poses[0][v];
+        if neighbours.iter().any(|&w| {
+            let end = poses[0][w as usize];
+            end.distance(kept) > reach.max(end.distance(poses[0][u]))
+        }) { continue; }
         // No face may turn over or vanish.
         let flips = around[u].iter().any(|&i| {
             let t = tris[i as usize];

@@ -553,7 +553,7 @@ impl Skeleton {
             let wrist = vec3(elbow.x + rad_xy * fore_sin, ground, side * wrist_z);
             let arm = add(1, glenoid, elbow);
             let forearm = add(arm, elbow, wrist);
-            add(forearm, wrist, wrist + vec3(0.27, -0.05, 0.));
+            add(forearm, wrist, wrist + vec3(0.27 - 0.055 * m.mitten, -0.05, 0.));
         }
         // The tail's bone starts on the posterior curve of the lower rump above the ischium
         // and curves gently upward behind it, so only the tail's own skin follows it.
@@ -569,7 +569,7 @@ impl Skeleton {
                 bones[parent].tip = knuckle;
                 for digit in 0..4 {
                     let offset = digit as f32 - 1.5;
-                    let spacing = if hind { m.hind_toe_spacing } else { 0.036 };
+                    let spacing = if hind { m.hind_toe_spacing } else { 0.036 - 0.004 * m.mitten };
                     let base = knuckle + vec3(0., 0., side * offset * spacing * 0.66);
                     let tip = vec3(
                         end.x - length * [0.066, 0.0, 0.021, 0.105][digit],

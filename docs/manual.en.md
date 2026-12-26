@@ -7,7 +7,7 @@
 ## Get Started in 3 Steps
 
 1. **Pick and blend a species** — Open the **Field Guide**, start from one of 9 real lagomorph species/breeds, and adjust ears, face, and body proportions (or mix multiple bases and compare saved looks).
-2. **Style coat & capture photos** — Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs, or save the whole motion as an MP4 video.
+2. **Style coat & capture photos** — Dress a domestic rabbit in one of 17 real coat colors, solid or broken (patches on white), with one click. Tune summer/winter coats and markings, then pause any of 8 motions in the photo studio to save transparent PNGs, or save the whole motion as an MP4 video.
 3. **Save or export** — Click **Share** to export **VRM 1.0**, **Unity (incl. VRChat)**, **U.N. Avatar**, a single-rabbit **design file**, or a **share link**.
 
 ---

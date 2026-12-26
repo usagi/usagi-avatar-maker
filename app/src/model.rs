@@ -136,6 +136,9 @@ pub struct Morphology {
     pub plantar_brush: f32,
     pub sole_tint: f32,
     pub claw_length_scale: f32,
+    /// How far the paws are short, round and thickly furred, on forearms that stay full to the
+    /// wrist, 0 to 1: a compact pet breed's. 0 is the slender foot of a hare or a wild rabbit.
+    pub mitten: f32,
     pub ear: f32,
     pub ear_width: f32,
     /// How far the tip of the ear is a broad rounded bowl: 0 tapers to a point, 1 is round.
@@ -167,6 +170,13 @@ pub struct Morphology {
     /// narrow; as one piece the opening keeps `EYE_ASPECT`, and the lids and the cheek stand
     /// about the cornea as they do on the head the family starts from (see `deform_head_about`).
     pub eye_whole: f32,
+    /// How far the eye and its lids lie in towards the midline from where the head's map puts
+    /// them, in model units, so that the temple behind stands out past the cornea. Applies to
+    /// an eye carried as one piece.
+    pub eye_depth: f32,
+    /// How far that eye is turned to face forward, in degrees about the vertical: the front
+    /// corner lies in and the lids behind stand out, as on a short round head.
+    pub eye_forward: f32,
     /// How far the lids stay apart round the globe, 0 to 1: 0 is the family's own opening (a
     /// hare's upper lid comes down and its lower lid up, a low almond), 1 a round bead (a pika's).
     pub eye_round: f32,
@@ -185,6 +195,12 @@ pub struct Morphology {
     /// dark tip over a pale band. The tips end at different heights, so they show as dark points
     /// and short streaks scattered over the coat (a pika's flecked back). 0 is one colour, root to tip.
     pub tip_band: f32,
+    /// How strongly pale-tipped guard hairs streak the coat over its darker ground, 0 to 1. Unlike
+    /// the mottle of a dark coat they also show on a bright one, such as an orange rabbit's.
+    pub pale_tips: f32,
+    /// How far the coat falls into soft tufts with partings between them, 0 to 1 (a lop's plush coat).
+    /// The tips turn away from each parting, and the crown and nape carry more hair.
+    pub tousle: f32,
     /// Depth of the short dense coat of the face in millimetres, from the skin to the coat's
     /// surface: on a rabbit with a plush face the forehead, the crown and the cheeks are padded by
     /// it and the eye lies in a hollow of the coat. 0 for a sleek face, whose hair lies on the skin.
@@ -211,6 +227,12 @@ pub struct Morphology {
     pub chest_width: f32,
     /// Height of the back over the loin.
     pub loin_height: f32,
+    /// How far muscle and soft tissue round the haunch behind and above the hip while the animal
+    /// sits, 0 to 1: the full, steep rump of a compact pet breed. 0 follows the slope of the pelvis.
+    pub haunch: f32,
+    /// How far the belly of the sitting animal hangs in a soft round between elbow and knee,
+    /// down to the height of its feet, 0 to 1. A hare sits with its belly drawn up (0).
+    pub belly: f32,
     /// How far the rabbit is settled into a crouch with its belly on the ground: 0 sits up on
     /// its forelegs, 1 lies folded (`Skeleton::crouch`). The usual posture of the species: hares
     /// and rabbits are shown sitting up, a pika rests as a ball with its feet under it.
@@ -325,6 +347,7 @@ impl Morphology {
             plantar_brush: mean(|m| f64::from(m.plantar_brush)) as f32,
             sole_tint: mean(|m| f64::from(m.sole_tint)) as f32,
             claw_length_scale: mean(|m| f64::from(m.claw_length_scale)) as f32,
+            mitten: mean(|m| f64::from(m.mitten)) as f32,
             ear: mean(|m| f64::from(m.ear)) as f32,
             ear_width: mean(|m| f64::from(m.ear_width)) as f32,
             ear_tip_round: mean(|m| f64::from(m.ear_tip_round)) as f32,
@@ -338,6 +361,8 @@ impl Morphology {
             face_marks: mean(|m| f64::from(m.face_marks)) as f32,
             lash_length: mean(|m| f64::from(m.lash_length)) as f32,
             eye_whole: mean(|m| f64::from(m.eye_whole)) as f32,
+            eye_depth: mean(|m| f64::from(m.eye_depth)) as f32,
+            eye_forward: mean(|m| f64::from(m.eye_forward)) as f32,
             eye_round: mean(|m| f64::from(m.eye_round)) as f32,
             brow_vibrissae: mean(|m| m.brow_vibrissae as f64).round() as usize,
             whisker_length: mean(|m| f64::from(m.whisker_length)) as f32,
@@ -348,6 +373,8 @@ impl Morphology {
             cheek_nap: mean(|m| f64::from(m.cheek_nap)) as f32,
             breast_tuft: mean(|m| f64::from(m.breast_tuft)) as f32,
             tip_band: mean(|m| f64::from(m.tip_band)) as f32,
+            pale_tips: mean(|m| f64::from(m.pale_tips)) as f32,
+            tousle: mean(|m| f64::from(m.tousle)) as f32,
             face_plush_mm: mean(|m| f64::from(m.face_plush_mm)) as f32,
             winter_coat: mean(|m| f64::from(m.winter_coat)) as f32,
             tail: mean(|m| f64::from(m.tail)) as f32,
@@ -357,6 +384,8 @@ impl Morphology {
             body_depth: mean(|m| f64::from(m.body_depth)) as f32,
             chest_width: mean(|m| f64::from(m.chest_width)) as f32,
             loin_height: mean(|m| f64::from(m.loin_height)) as f32,
+            haunch: mean(|m| f64::from(m.haunch)) as f32,
+            belly: mean(|m| f64::from(m.belly)) as f32,
             crouch: mean(|m| f64::from(m.crouch)) as f32,
             limbs: Limbs {
                 tail_down: mean(|m| f64::from(m.limbs.tail_down)) as f32,
@@ -996,6 +1025,22 @@ fn trunk_volumes(m: &Morphology, rig: &crate::skeleton::Skeleton, pose: Option<&
             (0.5 * m.limbs.pelvis + 0.052).max(m.chest_width * 0.86),
             croup_d.y.atan2(croup_d.x),
         );
+        // Gluteal muscle and the soft tissue over it round the sitting haunch. Placed where the
+        // pelvis has settled, then carried back, so the bones and their motion stay as they are.
+        if let Some(to) = pose.filter(|_| m.haunch > 0.) {
+            let (h, femur) = (m.haunch.min(1.), m.limbs.femur);
+            let across = to[0].transform_vector3(Vec3::X);
+            let hip = to[0].transform_point3(rig.bones[0].base);
+            let full = hip + femur * vec3(0.46, 0.57, 0.);
+            let centre = to[0].transform_point3(croup_mid).lerp(full, h);
+            let at = to[0].inverse().transform_point3(centre);
+            let size = femur * (0.35 + 0.65 * h);
+            let turned = across.y.atan2(across.x);
+            add(at.x, at.y, 0., 0.91 * size, 0.76 * size, m.chest_width * 0.92 * (0.35 + 0.65 * h), 0.42 - turned);
+            // The loose skin of the flank hangs from the loin to the fold of the knee.
+            let belly = to[0].inverse().transform_point3(hip + femur * vec3(0.48, 0.03, 0.));
+            add(belly.x, belly.y, 0., 0.60 * size, 0.38 * size, m.chest_width * 0.86 * (0.35 + 0.65 * h), -turned);
+        }
         let sh_drop0 = (0.87 - rig.bones[1].tip.y).max(0.);
         let bridge_a = rig.bones[0].base.lerp(rig.ischium, 0.15) + vec3(0.03, 0.08, 0.);
         let bridge_b = rig.bones[0].tip + vec3(0.14, 0.01 - 0.35 * sh_drop0, 0.);
@@ -1011,6 +1056,16 @@ fn trunk_volumes(m: &Morphology, rig: &crate::skeleton::Skeleton, pose: Option<&
             bridge_d.y.atan2(bridge_d.x),
         );
         bone.set(1);
+        if let Some(to) = pose.filter(|_| m.belly > 0.) {
+            // Placed between the settled knee and elbow, then carried back with the waist.
+            let b = m.belly.min(1.);
+            let across = to[1].transform_vector3(Vec3::X);
+            let settled = |i: usize| to[i].transform_point3(rig.bones[i].tip);
+            let (knee, elbow) = (settled(12), settled(15));
+            let depth = 0.12 + 0.09 * b;
+            let at = to[1].inverse().transform_point3(vec3(0.5 * (knee.x + elbow.x) - 0.045, 0.13 + 0.09 * (1. - b) + depth, 0.));
+            add(at.x, at.y, 0., 0.5 * (elbow.x - knee.x) + 0.14, depth, m.chest_width * (0.55 + 0.23 * b), -across.y.atan2(across.x));
+        }
         let (sh_x, sh_y) = (rig.bones[1].tip.x, rig.bones[1].tip.y);
         let sh_drop = (0.87 - sh_y).max(0.);
         let elbow_y = rig.bones[9].tip.y;
@@ -1301,6 +1356,15 @@ pub(crate) fn generate_surface(m: &Morphology, rig: &crate::skeleton::Skeleton, 
             bone.set(limb_start + 3);
             add(shoulder.x, shoulder.y, shoulder.z, 0.092, 0.088, 0.084, 0.);
         }
+        // Thigh muscle and its skin come down over the folded shin and the instep.
+        if let Some(to) = pose.filter(|_| !standing && m.haunch > 0.) {
+            let (h, femur) = (m.haunch.min(1.), m.limbs.femur);
+            let across = to[limb_start].transform_vector3(Vec3::X);
+            let (from, knee) = (to[limb_start].transform_point3(hip), to[limb_start].transform_point3(stifle));
+            let low = from.lerp(knee, 0.50) + femur * vec3(0., -0.22 * h, s * 0.03);
+            let at = to[limb_start].inverse().transform_point3(low);
+            add(at.x, at.y, at.z, femur * 0.60, femur * (0.24 + 0.12 * h), 0.098 + 0.02 * h, 0.12 - across.y.atan2(across.x));
+        }
         let mut segment = |from: Vec3, to: Vec3, depth, width| {
             let d = to - from;
             let c = (from + to) * 0.5;
@@ -1374,8 +1438,8 @@ pub(crate) fn generate_surface(m: &Morphology, rig: &crate::skeleton::Skeleton, 
             bone.set(limb_start + 4);
             // The belly peaks nearer the elbow. Carry a narrower shaft
             // past its taper so flexion does not expose an ellipsoid tip.
-            segment(elbow, elbow.lerp(carpus, 0.78), 0.065 + 0.018 * breast, 0.055 + 0.015 * breast);
-            let shaft = 0.056 + 0.011 * breast;
+            segment(elbow, elbow.lerp(carpus, 0.78), 0.065 + 0.018 * breast + 0.014 * m.mitten, 0.055 + 0.015 * breast + 0.010 * m.mitten);
+            let shaft = 0.056 + 0.011 * breast + 0.012 * m.mitten;
             segment(elbow.lerp(carpus, 0.30), carpus, shaft, shaft * 0.94);
             add(carpus.x, carpus.y, carpus.z, shaft, shaft, shaft * 0.94, 0.);
         }
@@ -2924,8 +2988,8 @@ fn hang(vertices: &mut [Vertex], built: &[f32], m: &Morphology) {
             let middle = fold_turn(m, (heights[k - 1] + heights[k]) / 2.);
             walked.push(walked[k - 1] + turn(middle) * (straight[k] - straight[k - 1]));
         }
-        // Ease cheek clearance smoothly down the upper cheek without leaving a crown arch gap.
-        let bent: Vec<Vec3> = walked.iter().zip(&heights).map(|(&p, &y)| { let t = ((y - FOLD_FROM) / 0.10).clamp(0., 1.); p + run * t * t * (3. - 2. * t) }).collect();
+        // Ease cheek clearance down the cheek: the root stays against the temple, behind the eye.
+        let bent: Vec<Vec3> = walked.iter().zip(&heights).map(|(&p, &y)| { let t = ((y - FOLD_FROM) / 0.21).clamp(0., 1.); p + run * t * t * (3. - 2. * t) }).collect();
         for (v, &y) in vertices.iter_mut().zip(built) {
             if v.p[2] * side < 0. { continue; }
             let k = heights.partition_point(|&h| h <= y).clamp(1, STEPS);
@@ -3054,7 +3118,7 @@ fn deform_head_local(vertices: &mut [Vertex], m: &Morphology, pinna: bool, eye: 
         let starts = family::starts();
         let first = |axis: Vec3| (carry(&starts, c + h * axis) - carry(&starts, c - h * axis)) / (2. * h);
         let straight = glam::Mat3::from_cols(first(Vec3::X), first(Vec3::Y), first(Vec3::Z));
-        (c, carry(&m.heads, c), turn * (along.length() * up.length()).sqrt() * glam::Mat3::from_diagonal(vec3(stretch, 1. / stretch, 1.)),
+        (c, carry(&m.heads, c) - m.eye_depth * Vec3::Z, glam::Mat3::from_rotation_y(m.eye_forward.to_radians()) * turn * (along.length() * up.length()).sqrt() * glam::Mat3::from_diagonal(vec3(stretch, 1. / stretch, 1.)),
             starts, carry(&starts, c), straight, straight.inverse())
     });
     // The chart keeps the eye at the size the coat was drawn for.
@@ -3669,6 +3733,32 @@ mod blend_tests {
         assert!((mirrored - shrunk * vec3(1., 1., -1.)).length() < 1e-6);
         let far = vec3(1.10, 1.15, 0.20);
         assert_eq!(resized_eye(far, centre, 0.7), far);
+    }
+
+    #[test]
+    fn setting_the_eye_moves_it_as_asked_and_leaves_the_rest_of_the_head() {
+        use super::{deform_head_about, vec3, vertex, Morphology, Vec3, EYE_REACH};
+        let eye = vec3(0.86, 1.281, 0.24);
+        let plain = Morphology { eye_whole: 1., eye_depth: 0., eye_forward: 0., ..crate::species::shape("dwarf").unwrap() };
+        let at = |p: Vec3, m: &Morphology| {
+            let mut v = vertex(p, Vec3::Z, Vec3::ZERO);
+            deform_head_about(std::slice::from_mut(&mut v), m, false, Some(eye));
+            Vec3::from_array(v.p)
+        };
+        for side in [vec3(1., 1., 1.), vec3(1., 1., -1.)] {
+            let deep = Morphology { eye_depth: 0.02, ..plain.clone() };
+            let moved = (at(eye * side, &deep) - at(eye * side, &plain)) * side;
+            assert!(moved.distance(vec3(0., 0., -0.02)) < 1e-5, "{moved:?}");
+            // Turned, the front corner lies further in and the back one further out, by the same.
+            let turned = Morphology { eye_forward: 20., ..plain.clone() };
+            let out = |x: f32| ((at((eye + vec3(x, 0., 0.)) * side, &turned) - at((eye + vec3(x, 0., 0.)) * side, &plain)) * side).z;
+            assert!(out(0.04) < -0.005 && out(-0.04) > 0.005 && out(0.).abs() < 1e-5, "{} {}", out(0.04), out(-0.04));
+            let both = Morphology { eye_depth: 0.02, eye_forward: 20., ..plain.clone() };
+            for away in [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y] {
+                let p = (eye + away * (EYE_REACH + 0.002)) * side;
+                assert_eq!(at(p, &both), at(p, &plain));
+            }
+        }
     }
 
     #[test]

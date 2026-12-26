@@ -1,3 +1,4 @@
+// Schema 13 adds a named coat variety of domestic rabbits, solid or broken with white.
 // Schema 12 adds optional fleece and regional pigmentation donors to the existing catalogue rows.
 // Schema 11 stores the ear and face mixes independently of the trunk.
 // Pattern v3 adds a bib, collar, paired eyes and four movable patches.
@@ -8,7 +9,7 @@
 // link, and embedded in exported models.
 import {termsVersion} from "./avatar-terms.js";
 import {rollAvatar} from "./avatar-random.js";
-import {species, coats} from "./species.js";
+import {species, coats, varieties} from "./species.js";
 
 /** The coat choices by name, in the order of the numbers the generator takes. */
 export const coatIds = coats;
@@ -17,8 +18,9 @@ export const generator = "hare-study-1";
 export const RECIPE_SCHEMA = 10;
 export const PART_SCHEMA = 11;
 export const COAT_SCHEMA = 12;
+export const VARIETY_SCHEMA = 13;
 export function updateSchema(r) {
-  r.schema=r.furBases||r.zoneBases ? COAT_SCHEMA : r.earBases ? PART_SCHEMA : RECIPE_SCHEMA;
+  r.schema=r.variety ? VARIETY_SCHEMA : r.furBases||r.zoneBases ? COAT_SCHEMA : r.earBases ? PART_SCHEMA : RECIPE_SCHEMA;
 }
 
 // The renderer and export worker consume the same consecutive catalogue rows.
@@ -61,6 +63,10 @@ export const MARKS = [...ORIGINAL_MARKS, "bib", "collar", "eyeL", "eyeR",
   ...[1,2,3,4].flatMap(i => ["position","arc","size","stretch"].map(field => field+i))];
 export const markMin = key => ["width","height","bib","collar"].includes(key) || key.startsWith("stretch") ? 0 : -100;
 export const plainMarks = (version = 2) => Object.fromEntries((version === 2 ? ORIGINAL_MARKS : MARKS).map(k => [k, k === "height" ? 65 : 0]));
+/** The varieties by id, with their place in the order the generator takes; -1 is the samples' own colours. */
+export const varietyIndex = variety => variety?.id ? varieties.findIndex(v => v.id === variety.id) : -1;
+/** A variety as it is stored: `id` null is a broken coat in the samples' own colours. */
+export const makeVariety = (id, broken = null) => id === null && broken === null ? null : {id, version: 1, broken};
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const within = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 const validColor = value => value === null || (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value));
@@ -81,7 +87,7 @@ export function readWeights(entries) {
 
 /** Check a recipe and return the values the maker applies. Throws on anything unexpected. */
 export function readRecipe(recipe) {
-  if (!isObject(recipe) || ![9, RECIPE_SCHEMA, PART_SCHEMA, COAT_SCHEMA].includes(recipe.schema) || recipe.generator !== generator)
+  if (!isObject(recipe) || ![9, RECIPE_SCHEMA, PART_SCHEMA, COAT_SCHEMA, VARIETY_SCHEMA].includes(recipe.schema) || recipe.generator !== generator)
     throw new Error("未対応の版");
   const choice = coatIds.indexOf(recipe.coat);
   const weights = readWeights(recipe.bases);
@@ -91,10 +97,18 @@ export function readRecipe(recipe) {
     parts.earWeights=readWeights(recipe.earBases);
     parts.faceWeights=readWeights(recipe.faceBases);
   }
-  if((recipe.schema===COAT_SCHEMA)!==("furBases" in recipe || "zoneBases" in recipe))
+  if(recipe.schema!==VARIETY_SCHEMA && (recipe.schema===COAT_SCHEMA)!==("furBases" in recipe || "zoneBases" in recipe))
     throw new Error("被毛の見本と設計図の版が一致しません");
   if("furBases" in recipe)parts.furWeights=readWeights(recipe.furBases);
   if("zoneBases" in recipe)parts.zoneWeights=readWeights(recipe.zoneBases);
+  if((recipe.schema===VARIETY_SCHEMA)!==("variety" in recipe))throw new Error("毛色と設計図の版が一致しません");
+  let variety=null;
+  if("variety" in recipe){
+    const {id,version,broken}=isObject(recipe.variety)?recipe.variety:{};
+    if(version!==1 || !(broken===null || within(broken,0,0xffffffff)) || !(id===null ? broken!==null : varieties.some(v=>v.id===id)))
+      throw new Error("無効な毛色");
+    variety=makeVariety(id,broken);
+  }
   const colors = recipe.palette;
   const dewlap = recipe.schema === 9 ? 0 : recipe.dewlapPercent;
   if (!within(dewlap, 0, 100) || (recipe.schema === 9 && "dewlapPercent" in recipe))
@@ -121,7 +135,7 @@ export function readRecipe(recipe) {
     clean.marks = Object.fromEntries(keys.map(k => [k, pattern.marks[k]]));
   } else if ("marks" in pattern) throw new Error("部分模様には模様の第2版が必要です");
   return {
-    choice, weights, face, dewlap, ...parts,
+    choice, weights, face, dewlap, variety, ...parts,
     width: recipe.earWidthPercent,
     shape: recipe.earShape,
     colors: {summer: colors.summer, winter: colors.winter},
@@ -145,6 +159,7 @@ export function normalRecipe(recipe) {
     cheekWidthPercent: r.face.cheek,
     ...(recipe.schema === 9 ? {} : {dewlapPercent: r.dewlap}),
     palette: r.colors,
+    ...(r.variety ? {variety:r.variety, schema:VARIETY_SCHEMA} : {}),
     generation: r.generation,
     pattern: r.pattern
   };

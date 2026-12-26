@@ -38,6 +38,8 @@ pub fn sections(id: &str, own_table: bool, x: [f32; crate::sections::STATIONS]) 
     // Without its own table the head is the bare sculpt of its family.
     // (The eye carried as one piece is the species' doing, not the family's.)
     if !own_table { m.heads = crate::family::references(); m.eye_whole = 0.; }
+    // The table describes the head before its eyes are set deeper or turned forward in it.
+    (m.eye_depth, m.eye_forward) = (0., 0.);
     let (mesh, _, pinna_start) = model::generate_with_skin_range(&m, &Skeleton::new(&m));
     let points: Vec<_> = mesh[..pinna_start].iter().map(|v| glam::Vec3::from_array(v.p)).collect();
     crate::sections::HeadSections::measure(&points, x)

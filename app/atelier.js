@@ -1,3 +1,4 @@
+// Named coat colours are offered while a domestic breed gives the coat its colours.
 // Autosave follows committed editor changes only. A different tab or unreadable
 // draft blocks replacement; portable design downloads remain independent.
 // Naming and album entry share one identity and one portrait capture.
@@ -33,8 +34,8 @@ import { mountAlbum } from "./album.js";
 // arrives from a roll, a file, a link or a step back shows the same way as one made by hand.
 // The rabbit being made is kept on this device (localStorage) and comes back on the next visit.
 import { varyPart } from "./avatar-random.js";
-import { updateSchema, MARKS, markMin, plainMarks, bases, kindOf, normalRecipe, readWeights } from "./avatar-data.js";
-import { species } from "./species.js";
+import { updateSchema, makeVariety, VARIETY_SCHEMA, MARKS, markMin, plainMarks, bases, kindOf, normalRecipe, readWeights } from "./avatar-data.js";
+import { species, varieties } from "./species.js";
 
 /** A sample's share of the mix goes from 1 (few) to this (many). */
 const SHARES = 5;
@@ -61,7 +62,7 @@ const TRAITS = {
   ears: ["earShape", "earWidthPercent"],
   face: ["eyeSizePercent", "muzzleLengthPercent", "cheekWidthPercent"],
   dewlap: ["dewlapPercent"],
-  colours: ["palette"],
+  colours: ["palette", "variety"],
   pattern: ["pattern"],
 };
 
@@ -74,10 +75,12 @@ export function takeLook(target, source, part) {
     delete target.furBases;
     delete target.zoneBases;
     delete target.dewlapPercent;
+    delete target.variety;
     return Object.assign(target, saved);
   }
   if (!Object.hasOwn(TRAITS, part)) throw new RangeError("未知の部位");
-  for (const key of TRAITS[part]) target[key] = saved[key];
+  for (const key of TRAITS[part]) if (key in saved) target[key] = saved[key]; else delete target[key];
+  if (part === "colours" && (target.variety || target.schema === VARIETY_SCHEMA)) updateSchema(target);
 }
 
 
@@ -105,6 +108,9 @@ export function combineLooks(designs, picks, coat) {
     delete result.earBases;
     delete result.faceBases;
   }
+  // A named coat colour goes with the zones of colour.
+  const variety=from("zones").variety;
+  if(variety && takesVariety(result))result.variety=variety; else delete result.variety;
   updateSchema(result);
   result.coat = coat;
   for (const key of ["ears","face"])
@@ -183,7 +189,19 @@ export function chooseBody(recipe, id) {
   return true;
 }
 
+/** Named coat colours belong to domestic rabbits: offered while one of them gives the coat its colours. */
+export const takesVariety = recipe => (recipe.zoneBases??recipe.bases).some(b => species.find(s => s.id === b.id)?.breed);
+/** Put on a named coat colour, or change whether it is broken with white; the flat colours give way. */
+export function wearVariety(recipe, id, broken = null) {
+  const variety = makeVariety(id, broken);
+  if (variety) recipe.variety = variety; else delete recipe.variety;
+  recipe.palette = {summer: null, winter: null};
+  updateSchema(recipe);
+}
+export const varietyName = variety => variety ? [variety.id && varieties.find(v => v.id === variety.id).name, variety.broken !== null && "ブロークン"].filter(Boolean).join("・") : null;
+
 function reconcileSeason(recipe) {
+  if (recipe.variety && !takesVariety(recipe)) { delete recipe.variety; updateSchema(recipe); }
   // A coat that belonged to a sample no longer in the mix falls back to the plain one of its season.
   const special = SPECIAL_COATS.find(([coat]) => coat === recipe.coat);
   if (special && !special[2].some(sample => (recipe.zoneBases??recipe.bases).some(b => b.id === sample))) recipe.coat = recipe.coat === "northern-summer" ? "summer" : "winter";
@@ -519,6 +537,22 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     const name = h("small", {});
     return { season, own, natural, picker, other, name, box: h("div", { class: "coat" }, h("span", {}, label, name), h("div", { class: "swatches" }, own, ...natural, other)) };
   };
+  const paint = colours => colours.length === 1 ? colours[0] :
+    "linear-gradient(135deg," + colours.map((c, i) => c + " " + [0, 46, 74][i] + "% " + [46, colours.length === 2 ? 100 : 74, 100][i] + "%").join(",") + ")";
+  const wearColour = id => edit(r => wearVariety(r, id, r.variety?.broken ?? null));
+  const dressed = [{id: null, name: "見本の色", swatch: null}, ...varieties].map(v => ({id: v.id, button: h("button", {type: "button", onclick: () => wearColour(v.id)},
+    h("i", {"aria-hidden": "true", ...(v.swatch ? {style: "background:" + paint(v.swatch)} : {class: "own"})}), v.name)}));
+  const setBroken = seed => edit(r => {
+    const palette = {...r.palette};
+    wearVariety(r, r.variety?.id ?? null, seed);
+    // White patches also go over a flat colour that was chosen.
+    r.palette = palette;
+  });
+  const broken = h("input", {type: "checkbox", onchange: () => setBroken(broken.checked ? recipe.newSeed() : null)});
+  const reBroken = h("button", {type: "button", class: "btn small", onclick: () => setBroken(recipe.newSeed())}, icon("dice"), "斑を振り直す");
+  const varietyBox = h("section", {class: "varieties"}, h("h3", {}, "うさぎの毛色"),
+    h("div", {class: "row"}, h("label", {class: "switch"}, broken, h("i", {}), "ブロークン（白地に斑）"), reBroken),
+    h("div", {class: "variety-list", role: "group", "aria-label": "うさぎの毛色"}, ...dressed.map(d => d.button)));
   const colours = [colour("summer", "夏毛"), colour("winter", "冬毛")];
   const patterned = h("input", { type: "checkbox", onchange: () => edit(r => { r.pattern = { ...r.pattern, enabled: patterned.checked, seed: r.pattern.seed ?? recipe.newSeed() }; }) });
   const reroll = h("button", { type: "button", class: "btn small", onclick: () => edit(r => { r.pattern = { ...r.pattern, enabled: true, seed: recipe.newSeed() }; }) }, icon("dice"), "模様を振り直す");
@@ -632,7 +666,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     h("p",{class:"note"},"春は背に夏毛がのぞき、秋は足もとから冬毛に。模様を残したまま、下で両方の毛色を調整できます。"));
   const otherCoatsBox = h("div", {}, h("h3", {}, "ほかの毛衣"), otherCoats);
   const coatSources=h("div",{class:"chips","aria-label":"被毛の見本"});
-  const coat = [coatSources,seasonsOfChange,h("p", {}, "単色を選ぶとその季節の色分布に優先します。"), ...colours.map(c => c.box),
+  const coat = [varietyBox,coatSources,seasonsOfChange,h("p", {}, "単色を選ぶとその季節の色分布に優先します。"), ...colours.map(c => c.box),
     localMarks, h("h3", {}, "全身の斑模様"), h("div", { class: "row" }, h("label", { class: "switch" }, patterned, h("i", {}), "入れる"), reroll), otherCoatsBox];
 
   // 4 Name.
@@ -992,6 +1026,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     row("顔の見本",r=>partName(r,"faceBases"));
     row("毛質",r=>partName(r,"furBases"));
     row("色分布",r=>partName(r,"zoneBases"));
+    row("毛色",r=>varietyName(r.variety));
     row("夏毛",r=>r.palette.summer,true,true);
     row("冬毛",r=>r.palette.winter,true,true);
     row("耳先",r=>r.earShape==="rounded"?"丸い":"細い");
@@ -1065,6 +1100,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       const r = item.design;
       const colour=r.palette[WINTRY.includes(r.coat)?"winter":"summer"];
       const title = sharesOf(r).map(m => m.name).join(" × ")+"・"+seasonName(r)
+        +(r.variety ? "・"+varietyName(r.variety) : "")
         +(colour && !moulting(r.coat) ? "・"+coatColourName(colour,hex=>hex) : "");
       const use = (part, label) => {
         const current = recipe.currentRecipe();
@@ -1247,6 +1283,11 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
     }
     for (const s of [...sliders, dewlap]) { s.input.value = r[s.key]; s.value.textContent = r[s.key] + "%"; }
     for (const e of earShapes) e.button.setAttribute("aria-pressed", String(r.earShape === e.value));
+    varietyBox.hidden = !takesVariety(r);
+    const flat = r.palette.summer || r.palette.winter;
+    for (const d of dressed) d.button.setAttribute("aria-pressed", String(!flat && d.id === (r.variety?.id ?? null)));
+    broken.checked = Number.isInteger(r.variety?.broken);
+    reBroken.disabled = !broken.checked;
     for (const c of colours) {
       const chosen = r.palette[c.season]?.toLowerCase() ?? null;
       const preset = NATURAL.findIndex(([value]) => value === chosen);
@@ -1255,7 +1296,7 @@ export function mountAtelier({ sheet, stage, recipe, look, colourName, handOver,
       c.other.classList.toggle("on", chosen !== null && preset < 0);
       c.other.style.background = chosen !== null && preset < 0 ? chosen : "";
       if (chosen !== null && document.activeElement !== c.picker) c.picker.value = chosen;
-      c.name.textContent = chosen === null ? "見本の毛色" : coatColourName(chosen, colourName);
+      c.name.textContent = chosen === null ? varietyName(r.variety) ?? "見本の毛色" : coatColourName(chosen, colourName);
     }
     const marks = {...plainMarks(3), ...r.pattern.marks};
     for (const {key,label,pad} of pads) {

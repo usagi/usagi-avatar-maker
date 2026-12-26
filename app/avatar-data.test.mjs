@@ -133,3 +133,21 @@ test("portable terms editions survive sharing without rewriting legacy records",
   const future={...current,termsVersion:"2.0"};
   assert.deepEqual(await decodeAvatar(await encodeAvatar(future)),future);
 });
+
+test("a named coat colour travels with the recipe", async () => {
+  const plain = {...recipe, schema: 10, dewlapPercent: 0, bases: [{id: "holland-lop", version: 1, weight: 1}]};
+  for (const variety of [{id: "siamese-sable", version: 1, broken: null}, {id: "orange", version: 1, broken: 4294967295}, {id: null, version: 1, broken: 0}]) {
+    const next = {...plain, schema: 13, variety};
+    assert.deepEqual(readRecipe(next).variety, variety);
+    const avatar = readAvatar({...example, recipe: next});
+    assert.equal(avatar.recipe.schema, 13);
+    assert.deepEqual(await decodeAvatar(await encodeAvatar(avatar)), avatar);
+  }
+  // Rabbits without one keep the form and the version they had.
+  assert.ok(!("variety" in readAvatar({...example, recipe: plain}).recipe));
+  assert.equal(readRecipe(plain).variety, null);
+  for (const variety of [null, {}, {id: "plaid", version: 1, broken: null}, {id: null, version: 1, broken: null}, {id: "orange", version: 2, broken: null}, {id: "orange", version: 1, broken: -1}])
+    assert.throws(() => readRecipe({...plain, schema: 13, variety}));
+  assert.throws(() => readRecipe({...plain, schema: 13}));
+  assert.throws(() => readRecipe({...plain, variety: {id: "orange", version: 1, broken: null}}));
+});

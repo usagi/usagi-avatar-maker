@@ -12,3 +12,23 @@ export const species = [
   {id: "holland-lop", name: "ホーランドロップ", latin: "Oryctolagus cuniculus", breed: true, cite: "HLRSC 審査の手引き", url: "https://www.hlrsc.org/articles1/judging-holland-lops", swatch: "#c98f5a", coats: []},
   {id: "ochotona-princeps", name: "アメリカナキウサギ", latin: "Ochotona princeps", breed: false, cite: "Young ほか 2014（四肢の骨）、Howell 1919（頭骨）", url: "https://doi.org/10.1111/joa.12220", swatch: "#a8845c", coats: []},
 ];
+/** The coat varieties of domestic rabbits, in the order of their numbers (app/varieties.json). */
+export const varieties = [
+  {id: "orange", name: "オレンジ", swatch: ["#e09a55", "#f7e6cd"]},
+  {id: "fawn", name: "フォーン", swatch: ["#e8cda4", "#faf1e2"]},
+  {id: "chestnut", name: "チェスナット", swatch: ["#7d5a3c", "#b98a5c", "#f3ead9"]},
+  {id: "opal", name: "オパール", swatch: ["#8f8a8c", "#cbb193", "#f4eee4"]},
+  {id: "chinchilla", name: "チンチラ", swatch: ["#77777b", "#a9a9ad", "#f2f1ee"]},
+  {id: "black", name: "ブラック", swatch: ["#241f1f"]},
+  {id: "blue", name: "ブルー", swatch: ["#676e7b"]},
+  {id: "chocolate", name: "チョコレート", swatch: ["#59382a"]},
+  {id: "lilac", name: "ライラック", swatch: ["#a39698"]},
+  {id: "black-otter", name: "ブラックオター", swatch: ["#241f1f", "#c48f5c", "#f6ecdb"]},
+  {id: "siamese-sable", name: "サイアミーズセーブル", swatch: ["#5b463a", "#a18873", "#2f221c"]},
+  {id: "sable-point", name: "セーブルポイント", swatch: ["#efdcc0", "#4a362c"]},
+  {id: "black-tortoise", name: "ブラックトータス", swatch: ["#cf8a4e", "#6b5140", "#352a25"]},
+  {id: "blue-tortoise", name: "ブルートータス", swatch: ["#dcb58a", "#94857e", "#686a73"]},
+  {id: "himalayan", name: "ヒマラヤン", swatch: ["#fbf8f1", "#2b2321"]},
+  {id: "ruby-eyed-white", name: "ルビーアイドホワイト", swatch: ["#fdfbf6", "#d9474f"]},
+  {id: "blue-eyed-white", name: "ブルーアイドホワイト", swatch: ["#fdfbf6", "#6da7dc"]},
+];

@@ -41,7 +41,7 @@
 // cross the darker lining, which stays attached to the blade in rest space.
 // Winter pile follows the chest into the forelegs and fades over the
 // tail attachment so the tip does not carry a second layer of trunk fur.
-struct Scene { camera:mat4x4f, bone:array<mat4x4f,37>, motion:vec4f, sniff:vec4f, eyelids:vec4f, coat:vec4f, molt:vec4f, summerColor:vec4f, winterColor:vec4f, pattern:vec4u, rgbDiffuse:u32, omitGrazing:u32, fiberSpecular:u32, omitEyePanel:u32, panelAngle:f32, keyAngle:f32, showNormals:u32, mouth:f32, stem:u32, loft:f32, buff:f32, plush:f32, brown:array<vec4f,6>, winter:vec4f, nose:vec4f, lip:vec4f, wool:f32, lipDetail:f32, dewlap:vec4f, throat:vec4f, back:vec4f, hock:array<mat4x4f,2>, bowl:vec4f, blaze:vec4f, tips:vec4f, socks:vec4f, coatAxis:vec4f, chestEyes:vec4f, spots:array<vec4f,4>, blades:array<mat4x4f,2>, editShift:vec4f, editEye:vec4f, editChart:vec4f, editProfile:array<vec4f,32>, editParts:vec4f, shoulder:vec4f, foldSize:vec4f, earRing:array<vec4f,45>, earDelta:array<vec4f,45>, bib:array<vec4f,680>, drift:array<vec4f,2> }
+struct Scene { camera:mat4x4f, bone:array<mat4x4f,37>, motion:vec4f, sniff:vec4f, eyelids:vec4f, coat:vec4f, molt:vec4f, summerColor:vec4f, winterColor:vec4f, pattern:vec4u, rgbDiffuse:u32, omitGrazing:u32, fiberSpecular:u32, omitEyePanel:u32, panelAngle:f32, keyAngle:f32, showNormals:u32, mouth:f32, stem:u32, loft:f32, buff:f32, plush:f32, brown:array<vec4f,6>, winter:vec4f, nose:vec4f, lip:vec4f, wool:f32, lipDetail:f32, paleBreast:f32, paleTips:f32, dewlap:vec4f, throat:vec4f, back:vec4f, hock:array<mat4x4f,2>, bowl:vec4f, blaze:vec4f, tips:vec4f, socks:vec4f, coatAxis:vec4f, chestEyes:vec4f, spots:array<vec4f,4>, blades:array<mat4x4f,2>, editShift:vec4f, editEye:vec4f, editChart:vec4f, editProfile:array<vec4f,32>, editParts:vec4f, shoulder:vec4f, foldSize:vec4f, earRing:array<vec4f,45>, earDelta:array<vec4f,45>, bib:array<vec4f,680>, drift:array<vec4f,2>, paleEar:vec4f, points:array<vec4f,9>, broken:vec4u }
 @group(0) @binding(0) var<uniform> scene:Scene;
 @group(0) @binding(1) var furVectorTex:texture_2d<f32>;
 @group(0) @binding(2) var furMasks:texture_2d<f32>;
@@ -180,6 +180,18 @@ fn local_mark(p:vec3f, ocular:vec3f)->f32 {
  return smoothstep(-0.018,0.018,d+(noise(p*29.)-0.5)*0.025)*smoothstep(0.64,0.86,p.x)*smoothstep(0.94,1.05,p.y);
 }
 
+// Where a broken coat keeps its colour, off the ears. The same as broken_colour in export.rs.
+fn broken_colour(seed:u32,p:vec3f,tail:f32)->f32 {
+ let h=hash_u32(seed);
+ let offset=vec3f(f32(h&1023u),f32((h>>10u)&1023u),f32(h>>20u))*0.125;
+ let edge=0.030*(noise(p*27.+offset)-0.5);
+ let nose=0.160-length(vec3f(1.0*(p.x-1.18),1.15*(p.y-1.13),0.58*p.z));
+ let eye=min(0.088-length(vec2f(0.80*(p.x-scene.coatAxis.x),p.y-scene.coatAxis.y)),abs(p.z)-0.07);
+ let head=smoothstep(-0.012,0.012,max(nose,eye)+edge)*smoothstep(0.60,0.70,p.x)*smoothstep(0.90,0.98,p.y);
+ let field=noise(p*2.7+offset)+0.13*noise(p*9.+offset)+0.42*(p.y-0.86)-0.55*smoothstep(0.30,0.62,p.x);
+ let back=smoothstep(0.52,0.57,field)*smoothstep(0.34,0.46,p.y);
+ return max(max(head,back),tail);
+}
 // Rows increase in height, columns follow the arc from sternum to flank.
 // The second plane tracks the combed hair and the original skin radius.
 fn bibSample(i:u32, f:vec2f)->vec4f {
@@ -754,8 +766,8 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  // On the head and the front of the chest only skin that faces straight down is pale: the cheek
  // and the breast of a summer hare are coloured, the lips, the chin and the underside of the jaw are not.
  let fore=smoothstep(0.52,0.70,p.x);
- let under=mix(ventral,smoothstep(0.60,0.95,-n.y),fore);
  let face=smoothstep(0.62,0.74,p.x)*smoothstep(0.90,1.00,p.y)*(1.-anyEar);
+ let under=mix(ventral,smoothstep(0.60,0.95,-n.y),fore)*(1.-(1.-scene.paleBreast)*smoothstep(0.16,0.44,p.x)*(1.-face));
  let chin=face*smoothstep(1.12,1.22,p.x)*(1.-smoothstep(1.04,1.09,p.y));
  // A white strip runs up one margin of the ear, just inside the rim, and stops short of the black tip.
  let margin=ear*smoothstep(0.88,0.98,cos(6.2831853*ocular.x))*(1.-smoothstep(0.62,0.80,ocular.y));
@@ -763,7 +775,7 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  // muzzle, eye ring), and so is how far its underside is left white (the fourth number).
  // The pad of the nose keeps its own colour, also where its folds face down.
  let pad=scene.nose.w*face*smoothstep(1.16,1.20,p.x)*exp(-pow(p.z/0.045,2.))*smoothstep(1.09,1.11,p.y)*(1.-smoothstep(1.155,1.185,p.y));
- let pale=scene.brown[0].w*(1.-pad)*max(margin,(1.-anyEar)*max(tail,max(chin,under*max(fore,1.-limb))));
+ let pale=scene.brown[0].w*(1.-pad)*max(margin*scene.paleEar.x,(1.-anyEar)*max(tail,max(chin,under*max(fore,1.-limb))));
  // Zones of the summer face, read off a profile and a front photograph: a tawny muzzle, greyer
  // cheeks, a cream ring round the eye that is narrow towards the nose and broad behind.
  let aside=smoothstep(0.06,0.14,abs(p.z));
@@ -799,7 +811,14 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  let lumen=ear*earCuff*smoothstep(0.14,0.55,sin(6.2831853*ocular.x));
  let tan=mix(vec3f(0.58,0.56,0.54),vec3f(0.53,0.48,0.40),smoothstep(1.0,1.2,p.x));
  let gray=mix(mix(vec3f(0.60,0.60,0.70),tan,face),vec3f(0.94,0.88,0.80),ring);
- let shade=mix(mix(brown,buffCoat,buffShare),gray,grayShare);
+ // What a named variety adds: a mask from the nose, the ears, and the inside of the ears.
+ let muzzleDistance=length(vec3f(p.x-1.20,p.y-1.12,0.8*p.z))+0.05*(noise(p*17.)-0.5);
+ let maskReach=scene.points[7].w;
+ // A small mark ends in a line, a mask over the whole face fades out.
+ let soft=smoothstep(0.20,0.40,maskReach);
+ let mask=scene.points[2].w*face*(1.-smoothstep((0.85-0.20*soft)*maskReach,(1.12+0.18*soft)*maskReach,muzzleDistance));
+ let masked=mix(mix(mix(brown,scene.points[2].rgb,mask),scene.points[1].rgb,scene.points[1].w*anyEar),scene.points[4].rgb,scene.points[4].w*lumen);
+ let shade=mix(mix(masked,buffCoat,buffShare),gray,grayShare);
  // The ear stays white above its tan base; its black tip is in the base colour.
  let white=max(max(pale,grayShare*max(ear*smoothstep(0.10,0.30,ocular.y),(1.-anyEar)*max(limb,breast))),(1.-grayShare)*buffShare*max(lumen,(1.-anyEar)*foot));
  // The shares of the brown and the gray coat are those of the coat that is worn, winter or summer (a pika
@@ -809,7 +828,13 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  // brightness, and the coat behind the shoulder and above the legs takes the tint of the underfur (scene.winter.rgb).
  let wintry=scene.winter.w*(1.-summerFraction);
  let worn=mix(shade,vec3f(dot(shade,vec3f(0.299,0.587,0.114))),wintry)*mix(vec3f(1.),scene.winter.rgb,wintry*(1.-fore)*(1.-limb)*(1.-anyEar));
- coatColor*=mix(vec3f(1.),mix(worn,vec3f(1.),white),dyed*(scene.coat.x+scene.coat.y));
+ // The underside in its own colour, the nape behind the ears, the line between flank and belly, and the tail.
+ var varied=mix(worn,mix(scene.points[0].rgb,vec3f(1.),clamp((white-pale)/max(white,1e-4),0.,1.)),white);
+ let nape=scene.points[5].w*(1.-anyEar)*smoothstep(0.40,0.50,p.x)*(1.-smoothstep(0.62,0.72,p.x))*smoothstep(1.02,1.12,p.y)*(1.-smoothstep(0.05,0.13,abs(p.z)));
+ let border=scene.points[8].x*(1.-anyEar)*(1.-tail)*clamp(4.*pale*(1.-pale),0.,1.);
+ varied=mix(varied,scene.points[5].rgb,max(nape,border));
+ varied=mix(varied,scene.points[3].rgb,scene.points[3].w*tail*smoothstep(-0.55,0.05,n.y));
+ coatColor*=mix(vec3f(1.),varied,dyed*(scene.coat.x+scene.coat.y));
  }
  // The bare skin of the nose between and round the nostrils takes the colour of the pad too.
  if (scene.coat.x+scene.coat.y)>0. && instance<18u && length(groom)==0. && ocular.z!=2.5 {
@@ -851,6 +876,10 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  let summerWeight=scene.summerColor.w*summerFraction;
  let winterWeight=scene.winterColor.w*(1.-summerFraction);
  coatColor=coatColor*(1.-summerWeight-winterWeight)+c*(summerWeight*scene.summerColor.rgb+winterWeight*scene.winterColor.rgb);
+ if scene.broken.y!=0u && !shaft && anyEar<0.5 {
+   let onTail=max(select(0.,1.-bind.z,bind.x==18.),select(0.,bind.z,bind.y==18.));
+   coatColor=mix(c*vec3f(0.99,0.98,0.95),coatColor,broken_colour(scene.broken.x,p,onTail));
+ }
  if scene.pattern.y!=0u {
  let h=hash_u32(scene.pattern.x);
  let offset=vec3f(f32(h&1023u),f32((h>>10u)&1023u),f32(h>>20u))*0.125;
@@ -991,9 +1020,9 @@ fn eye_color(i:V,uv:vec2f,side:f32)->vec3f {
  let gold=scene.sniff.w;
  let dark=mix(vec3f(0.145,0.083,0.043),vec3f(0.21,0.16,0.045),gold);
  let light=mix(vec3f(0.43,0.29,0.15),vec3f(0.60,0.47,0.13),gold);
- let bronze=mix(dark,light,
-                clamp(0.54*sector+0.44*strands+0.14*relief,0.,1.));
- let pigment=mix(vec3f(0.017,0.014,0.012),bronze*scene.eyelids.w,smoothstep(0.466,0.496,r))
+ let grain=clamp(0.54*sector+0.44*strands+0.14*relief,0.,1.);
+ let bronze=mix(mix(dark,light,grain)*scene.eyelids.w,scene.points[6].rgb*(0.62+0.76*grain),scene.points[6].w);
+ let pigment=mix(scene.points[7].rgb,bronze,smoothstep(0.466,0.496,r))
               *(1.-0.44*smoothstep(0.79,1.03,r));
  let reflected=reflect(-view,normal);
  let cs=cos(scene.panelAngle);let sn=sin(scene.panelAngle);
@@ -1043,6 +1072,10 @@ fn shade(i:V, weighted:bool)->vec4f {
  let padDistance=length(vec2f(i.eye.x,max(0.,1.15-i.point.x)));
  let cheekCoord=vec3f((i.eye.y+0.24*padDistance+0.30*padDistance*padDistance)*1350.,i.eye.x*76.,i.point.x*85.);
  let cheekWidth=max(length(dpdx(cheekCoord)),length(dpdy(cheekCoord)));
+ // Along and across the lay of the guard hairs on the trunk.
+ let guardAcross=i.point.y-(0.25+0.28*smoothstep(0.09,0.28,abs(i.point.z)))*i.point.x+0.010*noise(i.point*21.);
+ let guardLay=vec3f(guardAcross*330.,(i.point.x+0.4*i.point.y)*34.,(abs(i.point.z)+0.15*i.point.x)*180.);
+ let guardWidth=max(length(dpdx(guardLay)),length(dpdy(guardLay)));
  let plushShare=clamp(scene.plush/0.016,0.,1.);
  var plushTuft=0.;
  var tuftAlpha=1.;
@@ -1079,6 +1112,10 @@ fn shade(i:V, weighted:bool)->vec4f {
  if i.cardSide<3. {
   // Taper the card and break its tip contour in rest space.
   let width=1.-select(0.88,0.50,i.softEdge==2u)*i.layer*i.layer;
+  // On a pet's coat a card parts into fine hairs towards its tip instead of ending in one spike.
+  let parted=clamp(max(scene.paleTips,scene.paleEar.y),0.,1.)*(1.-clamp(scene.wool/0.32,0.,1.))*smoothstep(0.25,0.65,i.layer)*select(0.,1.,i.softEdge!=7u && i.eye.z>=0.);
+  let hair=abs(2.*fract(1.5*i.cardSide+0.5)-1.);
+  if parted>0. && hair<parted*(0.25+0.70*i.layer) {discard;}
   if abs(i.cardSide)>width || (i.softEdge!=7u && noise(i.point*230.)<0.48*i.layer*i.layer*i.layer) {discard;}
  }
  if abs(i.eye.z-2.6)<0.01 && i.mode==19u {discard;}
@@ -1329,13 +1366,42 @@ fn shade(i:V, weighted:bool)->vec4f {
  // Pigmented hair is banded: a dark coat is flecked lock by lock, a white one is not.
  // The flecks follow the lay of the trunk coat, back along the body and down the flanks.
  if i.mode<18u && dot(i.flow,i.flow)>1e-9 && i.eye.z>=0. {
-   let pigment=1.-smoothstep(0.30,0.70,max(i.color.r,max(i.color.g,i.color.b)));
+   let pigment=max(1.-smoothstep(0.30,0.70,max(i.color.r,max(i.color.g,i.color.b))),
+       scene.points[0].w*(1.-smoothstep(0.70,0.84,min(i.color.r,min(i.color.g,i.color.b)))));
    let q=vec3f(0.32*i.point.x,i.point.y-0.25*i.point.x,abs(i.point.z)+0.15*i.point.x);
    let flank=(1.-smoothstep(0.39,0.68,i.point.x))*smoothstep(0.25,0.55,i.point.y)
        *(1.-clamp(scene.wool/0.32,0.,1.));
    let speckle=flank*max(scene.molt.z,scene.molt.w*i.summer);
    let grain=q+speckle*vec3f(0.45*(i.point.x-0.53),-0.09*(i.point.x-0.53),0.);
    color*=1.+pigment*(0.75*(noise(grain*88.)-0.5)+0.45*(noise(grain*245.)-0.5));
+ }
+ // Pale-tipped guard hairs over a darker ground: thin uneven streaks along the lay of the coat,
+ // back over the trunk and down the flanks and the neck. They fade where they are narrower than
+ // a pixel, and average to the colour of the coat.
+ if scene.paleTips>0. && i.mode<18u && dot(i.flow,i.flow)>1e-9 && i.eye.z>=0. {
+   let p=i.point;
+   let body=smoothstep(0.10,0.24,p.y)*(1.-0.75*smoothstep(0.70,0.84,p.x)*smoothstep(0.92,1.02,p.y));
+   let streak=smoothstep(0.42,0.80,noise(guardLay))-0.33;
+   let fine=noise(guardLay*2.3)-0.5;
+   let ground=noise(vec3f(guardAcross*26.,p.x*7.,abs(p.z)*17.))-0.5;
+   let show=scene.paleTips*body*mix(0.7,1.,i.layer);
+   color*=1.+show*(0.36*streak*(1.-smoothstep(1.2,3.4,guardWidth))+0.26*fine*(1.-smoothstep(0.6,1.7,guardWidth))+0.20*ground);
+   color=mix(color,color*vec3f(1.0,1.07,1.18),clamp(show*streak,0.,1.));
+ }
+ // A tousled coat falls into tufts that overlap like shingles down the lay: each grows lighter
+ // to its tip and shades the root of the next. Noise along and across the lay breaks up the rows.
+ if scene.paleEar.y>0. && i.mode<18u && dot(i.flow,i.flow)>1e-9 && (i.eye.z==0. || i.eye.z==3.) {
+   let p=i.point;
+   let head=smoothstep(0.62,0.78,p.x)*smoothstep(0.92,1.04,p.y);
+   let tufts=scene.paleEar.y*(1.-clamp(scene.wool/0.32,0.,1.))*smoothstep(0.14,0.30,p.y)*(1.-0.45*head)*(1.-smoothstep(0.96,1.10,p.x)*smoothstep(0.86,0.96,p.y))
+       *max(smoothstep(1.1,1.9,length(vec2f((p.x-0.863)/0.128,(p.y-1.278)/0.102))),1.-smoothstep(0.05,0.09,abs(p.z)));
+   let run=-0.80*p.x-0.60*p.y;
+   let row=vec3f(guardAcross*23.,run*5.,(abs(p.z)+0.15*p.x)*19.);
+   let hairs=noise(guardLay*vec3f(0.8,0.6,0.8))-0.5;
+   let phase=fract(run*(8.5+9.*head)+2.6*noise(row)+0.9*noise(row*2.3)+0.22*hairs);
+   let shingle=smoothstep(0.,0.74,phase)*(1.-smoothstep(0.80,1.,phase));
+   color*=1.+tufts*(0.35+0.65*noise(row*0.7+7.))*(0.60*shingle-0.24);
+   color=mix(color,color*vec3f(1.03,1.09,1.18),tufts*shingle);
  }
  // Banded hair on the cards of the coat: each hair of a pigmented coat ends in a dark tip over a
  // pale band, and the hairs end at different heights, so the tips scatter as dark points and

@@ -107,7 +107,7 @@ import {officialPage} from "./site-links.js";
 import {usageTerms,termsTitle,termsVersion} from "./avatar-terms.js";
 import {mountTransfer,fileStem} from "./transfer.js";
 import {mountAtelier} from "./atelier.js";
-import {codeFromHash,readRecipe,designWeights,MARKS} from "./avatar-data.js";
+import {codeFromHash,readRecipe,designWeights,varietyIndex,MARKS} from "./avatar-data.js";
 import {species} from "./species.js";
 // Keep the reader available even when WebGPU initialization fails.
 const termsDialog=document.querySelector("#terms");
@@ -491,6 +491,11 @@ try{
  }
  for(const control of [...Object.values(faceControls),dewlapControl])control.onchange=()=>{applyFace(currentFace());draw()};
  const seasons=["summer","winter"];
+ let variety=null;
+ function applyVariety(next){
+   variety=next;
+   views[0]?.set_variety(varietyIndex(next),next?.broken??0,Number.isInteger(next?.broken));
+ }
  // Borrow only the renderer. Neither the recipe controls nor their undo stack
  // follow a preview. The camera remains live, even while idle motion is held.
  // The field guide borrows the stage without changing the editor's framing.
@@ -511,6 +516,7 @@ try{
       new Uint32Array([r.face.eye,r.face.muzzle,r.face.cheek,r.dewlap]),false))throw new Error("候補を描画できません");
    v.set_coat_choice(r.choice);
    v.set_palette(...seasons.map(key=>r.colors[key]===null?-1:parseInt(r.colors[key].slice(1),16)));
+   v.set_variety(varietyIndex(r.variety),r.variety?.broken??0,Number.isInteger(r.variety?.broken));
    v.set_markings(new Float32Array(MARKS.map(k=>(r.pattern.marks?.[k]??0)/100)));
    v.set_pattern(r.pattern.seed??0,r.pattern.enabled);
    quiet();
@@ -555,7 +561,7 @@ try{
    enabled.onchange=applyPalette;
    document.getElementById(key+"Color").oninput=()=>{enabled.checked=true;applyPalette()};
  }
- const recipe=mountRecipe(document.querySelector("#recipe"),()=>mountainChoice,()=>widthControl.valueAsNumber,()=>earShape.value,palette,()=>weights,(seed,marks)=>{views[0]?.set_markings(new Float32Array(marks));views[0]?.set_pattern(seed??0,seed!==null);draw()},(choice,width,shape,colors,restoredWeights,face={eye:100,muzzle:100,cheek:100},dewlap=0)=>{
+ const recipe=mountRecipe(document.querySelector("#recipe"),()=>mountainChoice,()=>widthControl.valueAsNumber,()=>earShape.value,palette,()=>weights,(seed,marks)=>{views[0]?.set_markings(new Float32Array(marks));views[0]?.set_pattern(seed??0,seed!==null);draw()},(choice,width,shape,colors,restoredWeights,face={eye:100,muzzle:100,cheek:100},dewlap=0,nextVariety=null)=>{
    showFace(face,dewlap);
    weights=restoredWeights;weightInputs.forEach((input,i)=>input.value=weights[i]);
    for(const key of seasons){
@@ -563,10 +569,11 @@ try{
      if(colors[key]!==null)document.getElementById(key+"Color").value=colors[key];
    }
    applyPalette();
+   applyVariety(nextVariety);
    earShape.value=shape;
    widthControl.value=width;document.querySelector("#widthValue").textContent=width+"%";applyMix();
    season.selectedIndex=choice;mountainChoice=choice;views.forEach(updateCoat);draw();
- },currentFace,()=>dewlapControl.valueAsNumber);
+ },currentFace,()=>dewlapControl.valueAsNumber,()=>variety);
  // Handing over and meeting. The file is written on another thread.
  const exporter=makeExporter();
  // A picture of the rabbit on screen, read in the same turn as it is drawn.

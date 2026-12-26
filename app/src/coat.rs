@@ -27,6 +27,8 @@ use glam::{vec3, Vec3};
 pub const PILE_MM: f32 = 19.;
 
 // Follicle region is attached to the unposed skin. Length is in model units.
+/// Tufts to a model unit in a tousled coat.
+const TUFTS: f32 = 15.;
 pub fn groom(v: &mut Vertex, rig: &crate::skeleton::Skeleton, morph: &crate::model::Morphology, legacy_coat: bool) {
     groom_off_ground(v, rig, morph, legacy_coat, false)
 }
@@ -48,11 +50,20 @@ pub fn groom_off_ground(v: &mut Vertex, rig: &crate::skeleton::Skeleton, morph: 
         * (0.35 + 0.65 * n.z.abs());
     let bib = (-((p.x - 0.58) / 0.20).powi(2) - ((p.y - 0.78) / 0.24).powi(2) - (p.z / 0.16).powi(2)).exp() * n.x.max(0.);
     let cheek_gain = 0.032 + (0.024 - 0.032) * morph.winter_coat;
+    // Tufts and partings of a tousled coat, off the feet, the ears, the lids and the lips.
+    let tousled = if matches!(v.eye_uv_side[2], 0. | 3.) && morph.tousle > 0. {
+        // A long fleece gathers into its own locks further down.
+        morph.tousle * (1. - (morph.trunk_wool / 0.32).clamp(0., 1.)) * smooth((p.y - 0.14) / 0.16) * (1. - smooth((p.x - 0.96) / 0.14) * smooth((p.y - 0.86) / 0.1))
+            * smooth((vec3((p.x - 0.863) / 0.128, (p.y - 1.278) / 0.102, 0.).length() - 1.1) / 0.8).max(smooth((0.09 - p.z.abs()) / 0.04))
+    } else { 0. };
     let mut length = 0.072 * (1. - head) + face * head + cheek_gain * cheek + 0.012 * morph.breast_tuft * bib;
     // Broad caudal cheek coat frames the orbit without inflating the lower lid.
     let mantle = (-((p.x - 0.79) / 0.17).powi(2) - ((p.y - 1.23) / 0.16).powi(2)).exp() * n.z.abs();
     let behind_eye = ((0.95 - p.x) / 0.12).clamp(0., 1.);
     length += morph.cheek_nap * mantle * behind_eye;
+    // More hair over the crown and the nape, where it stands up between and behind the ears.
+    let nape = tousled * smooth((p.x - 0.34) / 0.14) * (1. - smooth((p.x - 0.74) / 0.16)) * smooth((p.y - 1.10) / 0.20);
+    length += 0.030 * nape;
     // The trial lets the crown and bridge run caudally before they part.
     let fan = (p.z * (12. - 7. * morph.winter_coat)).tanh();
     let mut flow =
@@ -301,10 +312,17 @@ pub fn groom_off_ground(v: &mut Vertex, rig: &crate::skeleton::Skeleton, morph: 
     flow = flow.lerp(vec3(-0.96, -0.14, 0.12 * fan), (0.55 * breast_low + 0.72 * under_chest).min(0.88));
     stand *= (1. - 0.55 * ventral) * (1. - 0.42 * breast_front) * (1. - 0.45 * breast_low)
         * (1. - 0.72 * under_chest) * (1. - 0.75 * fore_zone.max(paw_zone));
+    // On a compact pet breed the short coat lies close over the round of the back and rump
+    // and over the breast, whose outline shows no separate tufts.
+    let close = 0.62 * (1. - smooth((p.x - 0.12) / 0.34)) + 0.55 * smooth((p.x - 0.42) / 0.16) * (1. - head);
+    stand = stand * (1. - 0.55 * nape) + 0.55 * nape;
+    let close = close * (1. - 0.5 * tousled);
+    stand *= 1. - close * morph.haunch * (1. - (morph.trunk_wool / 0.32).clamp(0., 1.));
     let under_trim = 0.15 + 0.27 * sleek * (1. - 0.5 * morph.winter_coat);
     // These masks describe the same compressed coat between the forelegs.
-    let trim = (under_trim * ventral * (1. - head))
-        .max(0.24 * breast_low).max(0.32 * under_chest);
+    // A compact pet breed rests its belly on the floor in a full coat.
+    let full = 1. - 0.9 * morph.haunch;
+    let trim = (under_trim * ventral * (1. - head)).max(0.24 * breast_low).max(0.32 * under_chest) * full;
     length *= 1. - trim;
     length += 0.023 * stand * (1. - bib).max(0.) * (length / 0.072).min(1.);
     // The lengths above are those of a hare one model unit to 200 mm; the species gives its own
@@ -406,6 +424,16 @@ pub fn groom_off_ground(v: &mut Vertex, rig: &crate::skeleton::Skeleton, morph: 
         length += fringe * (0.046 * pile - length).max(0.);
     }
     let mut hair = length * (rise * n + 0.96 * tangent) + wool;
+    if tousled > 0. {
+        // A parting runs where the field crosses its middle, and the
+        // tips on both sides turn away from it.
+        let field = |p: Vec3| crate::export::noise(p * TUFTS);
+        let (at, e) = (field(p) - 0.5, 0.004);
+        let slope = vec3(field(p + e * Vec3::X), field(p + e * Vec3::Y), field(p + e * Vec3::Z)) - (at + 0.5);
+        let away = (slope - n * n.dot(slope)).normalize_or_zero() * at.signum();
+        let part = 1. - smooth(at.abs() / 0.20);
+        hair += tousled * length * (0.38 * part * smooth(at.abs() / 0.03) * away + (0.10 - 0.12 * part) * n);
+    }
     // A long-legged sitter leaves room for an apron between the legs.
     // Fade into the pressed coat on the brisket and inner thighs.
     if !lifted && morph.limbs.long_leg > 0. && p.y < 0.72 {
@@ -551,7 +579,9 @@ pub(crate) fn press_band(skin: &mut [Vertex], ears: &[Vertex], band: std::ops::R
                 if at.z.abs() > ear_at(at) { met = met.min(t - 1. / STEPS as f32); break; }
             }
         }
-        if met <= 1. { set(v,(hair * (PRESSED * met)).to_array()); }
+        // A hair pressed at its follicle keeps a stub: no hair at all would read as bare skin and lose
+        // the colour of the coat.
+        if met <= 1. { set(v,(hair * (PRESSED * met.max(0.02))).to_array()); }
         recent[slot] = Some((key, v.groom));
     }
 }

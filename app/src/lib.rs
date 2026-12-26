@@ -81,6 +81,12 @@ pub mod skeleton;
 use glam::{vec3, Mat4, Vec3};
 use wasm_bindgen::prelude::*;
 use wgpu::util::DeviceExt;
+/// Where the drift of a long coat starts in the scene uniform (`Scene.drift`).
+const DRIFT: u64 = 64 * 38 + 800 + (35 + 93 + 4 * model::BIB_SAMPLES as u64) * 16;
+/// After it `Scene.paleEar`: the strip up the ear, then the tufts of the coat (`Morphology::tousle`).
+const PALE_EAR: u64 = DRIFT + 32;
+/// After it the points of a coat variety (`Scene.points`) and the seed and switch of a broken coat (`Scene.broken`).
+const BROKEN: u64 = PALE_EAR + 16 + 4 * export::Points::NUMBERS as u64;
 /// Mutually exclusive whole-body actions on the live rig.
 #[wasm_bindgen]
 #[derive(Clone, Copy)]
@@ -106,6 +112,8 @@ pub struct View {
     coat: export::CoatState,
     /// The coat choice as the screen last set it, a place in `species::COATS`.
     choice: usize,
+    /// The coat variety worn in place of the samples' own colours.
+    variety: Option<&'static species::Variety>,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -174,7 +182,9 @@ struct ExportState {
 }
 impl ExportState {
     /// Numbers of the row besides the weights.
-    const REST: usize = 24 + export::Tones::NUMBERS + 29;
+    const REST: usize = 24 + export::Tones::NUMBERS + 29 + Self::VARIETY;
+    /// The points of the coat variety and the broken pattern, after the tones.
+    const VARIETY: usize = export::Points::NUMBERS + 2;
     /// The shape the maker shows for these settings, as `View` arrives at it.
     fn morph(&self) -> Option<model::Morphology> {
         let mut morph = species::design(&self.weights)?;
@@ -195,6 +205,8 @@ impl ExportState {
         out.extend(colour(c.winter_colour));
         out.push(f64::from(c.buff));
         out.extend(c.tones.numbers().map(f64::from));
+        out.extend(c.points.numbers().map(f64::from));
+        out.extend([c.broken.is_some() as u8 as f64, f64::from(c.broken.unwrap_or(0))]);
         out.extend(c.layout.map(f64::from));
         out.extend(c.markings.map(f64::from));
         out.push(f64::from(self.dewlap_percent));
@@ -224,6 +236,8 @@ impl ExportState {
                 molt: (n[11] as i32).clamp(-3, 3), pattern: (n[12] != 0.).then_some(whole(13)).flatten(),
                 summer_colour: colour(count + 14), winter_colour: colour(count + 18), buff: n[22] as f32,
                 tones: export::Tones::of(&std::array::from_fn(|k| n[23 + k] as f32)),
+                points: export::Points::of(&std::array::from_fn(|k| n[23 + export::Tones::NUMBERS + k] as f32)),
+                broken: (n[Self::REST - 32] != 0.).then_some(whole(Self::REST - 31)).flatten(),
             },
         })
     }
@@ -385,7 +399,8 @@ mod tests {
         assert_eq!(s.morph().unwrap().dewlap, 0.65);
         s.coat = export::CoatState { brown: 0.25, gray: 0.5, blue: 0.125, shortening: 0.75, summer: true, molt: -1, pigment: 1. / 3.,
             summer_colour: Some([1., 0.3, 0.5]), winter_colour: None, pattern: Some(4_294_967_295), markings: [0.7, 1., -0.4, 0., -1., 0.9, 0., 0., 0.1], buff: 0.0625, layout: [0.5; 20],
-            tones: export::Tones { back: [0.1, 0.2, 0.3], pale: 0.4, ..export::Tones::MOUNTAIN_HARE } };
+            tones: export::Tones { back: [0.1, 0.2, 0.3], pale: 0.4, ..export::Tones::MOUNTAIN_HARE },
+            points: export::Points { tail: [0.5, 0.25, 0.75], border_share: 0.5, mask_reach: 0.125, ..Default::default() }, broken: Some(77) };
         let numbers = s.numbers();
         assert_eq!(numbers.len(), species::all().len() + ExportState::REST);
         assert_eq!(ExportState::read(&numbers), Some(s));
@@ -543,7 +558,7 @@ pub fn open(gpu: CanvasDevice, preset: u32, prepared: Option<OpeningSkin>, desig
     let geometry = build_with_skin(&device, &morph, false, prepared, None, None);
     let camera = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: 64 * 38 + 800 + (35 + 93 + 4 * model::BIB_SAMPLES as u64) * 16 + 32,
+        size: BROKEN + 16,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -605,11 +620,15 @@ pub fn open(gpu: CanvasDevice, preset: u32, prepared: Option<OpeningSkin>, desig
     queue.write_buffer(&camera, 64 * 38 + 172, bytemuck::bytes_of(&(morph.face_plush_mm / (200. * morph.scale))));
     queue.write_buffer(&camera, 64 * 38 + 320, bytemuck::bytes_of(&morph.trunk_wool));
     queue.write_buffer(&camera, 64 * 38 + 324, bytemuck::bytes_of(&morph.lip_detail));
+    queue.write_buffer(&camera, 64 * 38 + 332, bytemuck::bytes_of(&morph.pale_tips));
+    queue.write_buffer(&camera, PALE_EAR + 4, bytemuck::bytes_of(&morph.tousle));
+    queue.write_buffer(&camera, PALE_EAR + 16, bytemuck::cast_slice(&export::Points::default().numbers()));
     Ok(View {
         validation, snapshot: None,
         first_frame: None,
         coat: export::CoatState::default(),
         choice: 0,
+        variety: None,
         surface,
         device,
         queue,
@@ -702,7 +721,13 @@ fn foot_release(m: &model::Morphology) -> f32 {
 fn stretch_drop(rig: &skeleton::Skeleton, mesh: &[model::Vertex]) -> f32 {
     // Keep a small allowance for compressed fur. The waist drops more
     // than the shoulder, so their midpoint descends by the measured gap.
-    (belly_clearance(rig, mesh, 0.) - 0.015).clamp(0., 0.08)
+    let gap = belly_clearance(rig, mesh, 0.);
+    if gap >= 0. { return (gap - 0.015).clamp(0., 0.08); }
+    // A full belly would sink into the floor instead: it bears the trunk up. How far the skin
+    // follows the joints depends on where the belly hangs, so try once and correct by the result.
+    let first = gap - 0.015;
+    let moved = belly_clearance(rig, mesh, first) - gap;
+    (first * -first / moved.max(1e-3)).clamp(-0.10, 0.)
 }
 
 // Lower only a suspended chin. Solve the vertical component of the neck
@@ -1495,6 +1520,8 @@ impl View {
         self.queue.write_buffer(&self.camera, 64 * 38 + 172, bytemuck::bytes_of(&(morph.face_plush_mm / (200. * morph.scale))));
         self.queue.write_buffer(&self.camera, 64 * 38 + 320, bytemuck::bytes_of(&morph.trunk_wool));
         self.queue.write_buffer(&self.camera, 64 * 38 + 324, bytemuck::bytes_of(&morph.lip_detail));
+        self.queue.write_buffer(&self.camera, 64 * 38 + 332, bytemuck::bytes_of(&morph.pale_tips));
+        self.queue.write_buffer(&self.camera, PALE_EAR + 4, bytemuck::bytes_of(&morph.tousle));
         if morph != self.morph {
             let next = match self.alternate.take() {
                 Some(other) if other.0 == morph && other.1.legacy_coat == self.geometry.legacy_coat => other.1,
@@ -1666,8 +1693,10 @@ impl View {
     /// Put on the coat of the current mix under the current choice. Colours and pattern stay.
     fn wear(&mut self) {
         let Some(worn) = species::design_coat(self.choice, &self.mix.0) else { return };
-        let export::CoatState { brown, gray, blue, shortening, summer, buff, molt, pigment, tones, .. } = worn;
-        self.coat = export::CoatState { brown, gray, blue, shortening, summer, buff, molt, pigment, tones, ..self.coat.clone() };
+        let worn = self.variety.map_or(worn.clone(), |v| v.on(worn));
+        let export::CoatState { brown, gray, blue, shortening, summer, buff, molt, pigment, tones, points, .. } = worn;
+        self.coat = export::CoatState { brown, gray, blue, shortening, summer, buff, molt, pigment, tones, points, ..self.coat.clone() };
+        self.queue.write_buffer(&self.camera, PALE_EAR + 16, bytemuck::cast_slice(&points.numbers()));
         // Six zones of the brown coat, red green blue each; the fourth number of the first is how pale the
         // underside is, that of the third (the limbs) how high up the legs their colour reaches; the others
         // carry the colour of the patch on the shoulder (second, fourth, fifth) and its share (sixth).
@@ -1676,6 +1705,9 @@ impl View {
         self.queue.write_buffer(&self.camera, 64 * 38 + 176, bytemuck::cast_slice(&zones));
         // Where the pale of the underside begins: the fourth number of the pattern block (a float in its bits).
         self.queue.write_buffer(&self.camera, 64 * 38 + 124, bytemuck::bytes_of(&tones.pale_from));
+        // How far the underside of the chest is as pale as the belly.
+        self.queue.write_buffer(&self.camera, 64 * 38 + 328, bytemuck::bytes_of(&tones.pale_breast));
+        self.queue.write_buffer(&self.camera, PALE_EAR, bytemuck::bytes_of(&tones.pale_ear));
         // What winter does to the brown coat: the tint of the long trunk coat, and how far the colour grays.
         let [r, g, b] = tones.winter_trunk;
         self.queue.write_buffer(&self.camera, 64 * 38 + 272, bytemuck::cast_slice(&[r, g, b, tones.winter_gray]));
@@ -1715,6 +1747,14 @@ impl View {
     pub fn set_pattern(&mut self, seed: u32, enabled: bool) {
         self.coat.pattern = enabled.then_some(seed);
         self.queue.write_buffer(&self.camera, 64 * 38 + 112, bytemuck::cast_slice(&[seed, enabled as u32]));
+    }
+    /// Wear a named coat variety (its place in `species::varieties`, negative for the samples' own colours),
+    /// solid or broken with white. A chosen flat colour still covers it.
+    pub fn set_variety(&mut self, index: i32, seed: u32, broken: bool) {
+        self.variety = usize::try_from(index).ok().and_then(|i| species::varieties().get(i));
+        self.coat.broken = broken.then_some(seed);
+        self.queue.write_buffer(&self.camera, BROKEN, bytemuck::cast_slice(&[seed, broken as u32]));
+        self.wear();
     }
     pub fn set_palette(&mut self, summer: i32, winter: i32) {
         let rgb = |packed: i32| {
@@ -1840,7 +1880,7 @@ impl View {
                     *offset = (0.8 * delta).clamp_length_max(0.14).extend(0.).to_array();
                 }
             }
-            self.queue.write_buffer(&self.camera, self.camera.size() - 32, bytemuck::cast_slice(&drift));
+            self.queue.write_buffer(&self.camera, DRIFT, bytemuck::cast_slice(&drift));
         }
         if let Some(prop) = prop {
             self.queue.write_buffer(&self.camera, 64 * 38 + 512, bytemuck::bytes_of(&prop));
@@ -2834,3 +2874,36 @@ mod coat_input_tests {
 
 #[cfg(test)]
 mod motion_tests;
+
+#[cfg(test)]
+mod uniform_tests {
+    /// Every field of the shader's `Scene` with its offset; each is aligned to its element.
+    fn offsets() -> std::collections::HashMap<String, u64> {
+        let source = include_str!("study.wgsl");
+        let body = source.split("struct Scene {").nth(1).unwrap().split('}').next().unwrap();
+        let body = body.replace(">,", ">;").replace("f, ", "f; ").replace("u, ", "u; ").replace("32, ", "32; ");
+        let (mut at, mut found) = (0, std::collections::HashMap::new());
+        for field in body.split(';') {
+            let (name, kind) = field.trim().split_once(':').unwrap();
+            let (element, count) = match kind.trim().strip_prefix("array<") {
+                Some(rest) => { let (e, n) = rest.trim_end_matches('>').split_once([',', ';']).unwrap(); (e, n.parse().unwrap()) }
+                None => (kind.trim(), 1),
+            };
+            let size: u64 = match element { "mat4x4f" => 64, "vec4f" | "vec4u" => 16, "f32" | "u32" => 4, other => panic!("{other}") };
+            at = u64::next_multiple_of(at, size.min(16));
+            found.insert(name.to_string(), at);
+            at += size * count;
+        }
+        found.insert("end".into(), at);
+        found
+    }
+    #[test]
+    fn the_blocks_after_the_bib_are_written_where_the_shader_reads_them() {
+        let at = offsets();
+        assert_eq!(at["drift"], super::DRIFT);
+        assert_eq!(at["paleEar"], super::PALE_EAR);
+        assert_eq!(at["points"], super::PALE_EAR + 16);
+        assert_eq!(at["broken"], super::BROKEN);
+        assert_eq!(at["end"], super::BROKEN + 16);
+    }
+}

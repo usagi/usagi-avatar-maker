@@ -1,3 +1,4 @@
+// A named coat colour is part of each snapshot, so undo, files and links carry it.
 // An asynchronous photo must not attach its album key to a later visitor.
 // Album keys belong to local visits and their undo history, never portable avatars.
 // Shared links are presented by the receiving screen before adoption.
@@ -9,10 +10,10 @@
 // Replay the original dice version. Later local edits are saved as resolved traits.
 import {rollAvatar, ROLL_VERSION} from "./avatar-random.js";
 import {usageTerms} from "./avatar-terms.js";
-import {MARKS, plainMarks, bases, kindOf, coatIds, generator, readRecipe, readWeights, readAvatar, makeAvatar, encodeAvatar, decodeAvatar, shareUrl, codeFromHash, designWeights, designBases} from "./avatar-data.js";
+import {MARKS, plainMarks, bases, kindOf, coatIds, generator, readRecipe, readWeights, readAvatar, makeAvatar, encodeAvatar, decodeAvatar, shareUrl, codeFromHash, designWeights, designBases, updateSchema} from "./avatar-data.js";
 export {bases};
 
-export function mountRecipe(panel, currentChoice, currentWidth, currentShape, palette, currentWeights, renderPattern, applyChoice, currentFace = () => ({eye: 100, muzzle: 100, cheek: 100}), currentDewlap = () => 0) {
+export function mountRecipe(panel, currentChoice, currentWidth, currentShape, palette, currentWeights, renderPattern, applyChoice, currentFace = () => ({eye: 100, muzzle: 100, cheek: 100}), currentDewlap = () => 0, currentVariety = () => null) {
   const save = panel.querySelector("#saveRecipe");
   const input = panel.querySelector('input[type="file"]');
   const message = panel.querySelector("output");
@@ -81,7 +82,7 @@ export function mountRecipe(panel, currentChoice, currentWidth, currentShape, pa
     const seed = generation?.seed ?? newSeed();
     const revision = ((generation?.earRevision ?? 0) + 1) >>> 0;
     const avatar = rollAvatar(seed, revision, generation?.version ?? ROLL_VERSION);
-    applyChoice(currentChoice(), avatar.earWidthPercent, currentShape(), palette(), currentWeights(), currentFace(), currentDewlap());
+    applyChoice(currentChoice(), avatar.earWidthPercent, currentShape(), palette(), currentWeights(), currentFace(), currentDewlap(), currentVariety());
     generation = avatar.generation;
     changed();
     message.textContent = "耳幅 " + avatar.earWidthPercent + "%";
@@ -128,11 +129,12 @@ export function mountRecipe(panel, currentChoice, currentWidth, currentShape, pa
   panel.querySelector("#replaySeed").onclick = replaySeed;
   seedInput.onkeydown = event => { if (event.key === "Enter") replaySeed(); };
   function snapshot() {
-    return {
+    const recipe = {
       ...designBases(currentWeights()),
       pattern: {version: marks ? ("bib" in marks ? 3 : 2) : 1, enabled:enabled.checked, seed:patternSeed, ...(marks && {marks: {...marks}})},
       generation,
       palette: palette(),
+      ...(currentVariety() && {variety: {...currentVariety()}}),
       earShape: currentShape(),
       earWidthPercent: currentWidth(),
       eyeSizePercent: currentFace().eye,
@@ -142,6 +144,8 @@ export function mountRecipe(panel, currentChoice, currentWidth, currentShape, pa
       generator,
       coat: coatIds[currentChoice()]
     };
+    if (recipe.variety) updateSchema(recipe);
+    return recipe;
   }
   // Save the avatar data alone as a small file. Returns what to tell the person.
   function saveFile(onDownload) {
@@ -159,7 +163,7 @@ export function mountRecipe(panel, currentChoice, currentWidth, currentShape, pa
   save.onclick = saveFile;
   function restore(recipe) {
     const r = readRecipe(recipe);
-    applyChoice(r.choice, r.width, r.shape, r.colors, designWeights(r), r.face, r.dewlap);
+    applyChoice(r.choice, r.width, r.shape, r.colors, designWeights(r), r.face, r.dewlap, r.variety);
     marks = r.pattern.marks ?? null;
     patternSeed = r.pattern.seed;
     enabled.checked = r.pattern.enabled;

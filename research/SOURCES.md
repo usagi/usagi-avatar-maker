@@ -3,6 +3,7 @@
 - ホッキョクウサギ　[Lagomorphs pp. 165–166](https://www.press.jhu.edu/books/title/10847/lagomorphs)
 - ユキウサギ　[Lagomorphs pp. 212–213](https://www.press.jhu.edu/books/title/10847/lagomorphs)
 - ネザーランドドワーフ　[RCNZ 品種標準](https://rabbitcouncil.co.nz/rabbit-breeds/netherland-dwarf)
+- うさぎの毛色　[RCNZ 毛色の一般標準](https://rabbitcouncil.co.nz/info/rabbit-colours)、[HLRSC 毛色の遺伝](https://www.hlrsc.org/articles1/holland-color-genetics)
 - フレンチアンゴラ　[NARBC 品種解説](https://nationalangorarabbitbreeders.com/french-angora-rabbits.php)
 - アマミノクロウサギ　[Lagomorphs pp. 104–105](https://www.press.jhu.edu/books/title/10847/lagomorphs)
 - カンジキウサギ　[Lagomorphs p. 163](https://www.press.jhu.edu/books/title/10847/lagomorphs)

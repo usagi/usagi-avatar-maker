@@ -134,3 +134,21 @@ test("browsing replaces only the body and retains independent edits",()=>{
   assert.equal(toggleSample(r,"lepus-timidus"),true);
   assert.equal(r.bases.length,2);
 });
+
+test("coat colours are for domestic rabbits and give way to a hare", async () => {
+  const {wearVariety, takesVariety, chooseBody, varietyName, takeLook, combineLooks} = await import("./atelier.js");
+  const lop = {...design(), bases: [{id: "holland-lop", version: 1, weight: 1}]};
+  wearVariety(lop, "black-otter", 7);
+  assert.equal(varietyName(normalRecipe(lop).variety), "ブラックオター・ブロークン");
+  assert.deepEqual(lop.palette, {summer: null, winter: null});
+  const dwarf = {...design(), bases: [{id: "netherland-dwarf", version: 1, weight: 1}]};
+  takeLook(dwarf, lop, "colours");
+  assert.deepEqual(normalRecipe(dwarf).variety, lop.variety);
+  const plain = {...design(), bases: [{id: "netherland-dwarf", version: 1, weight: 1}]};
+  assert.deepEqual(combineLooks([plain, lop], {zones: 1}, "winter").variety, lop.variety);
+  assert.ok(!("variety" in combineLooks([lop, plain], {zones: 1}, "winter")));
+  takeLook(dwarf, plain, "colours");
+  assert.ok(!("variety" in normalRecipe(dwarf)));
+  chooseBody(lop, "lepus-timidus");
+  assert.ok(!takesVariety(lop) && !("variety" in normalRecipe(lop)));
+});
