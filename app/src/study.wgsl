@@ -42,6 +42,8 @@
 // cross the darker lining, which stays attached to the blade in rest space.
 // Winter pile follows the chest into the forelegs and fades over the
 // tail attachment so the tip does not carry a second layer of trunk fur.
+// White hair in every marking: the same as the coat of a white rabbit (`ruby-eyed-white` in varieties.json), and as WHITE_HAIR in export.rs.
+const WHITE_HAIR = vec3f(1.1,1.089,1.067);
 struct Scene { camera:mat4x4f, bone:array<mat4x4f,37>, motion:vec4f, sniff:vec4f, eyelids:vec4f, coat:vec4f, molt:vec4f, summerColor:vec4f, winterColor:vec4f, pattern:vec4u, rgbDiffuse:u32, omitGrazing:u32, fiberSpecular:u32, omitEyePanel:u32, panelAngle:f32, keyAngle:f32, showNormals:u32, mouth:f32, stem:u32, loft:f32, buff:f32, plush:f32, brown:array<vec4f,6>, winter:vec4f, nose:vec4f, lip:vec4f, wool:f32, lipDetail:f32, paleBreast:f32, paleTips:f32, dewlap:vec4f, throat:vec4f, back:vec4f, hock:array<mat4x4f,2>, bowl:vec4f, blaze:vec4f, tips:vec4f, socks:vec4f, coatAxis:vec4f, chestEyes:vec4f, spots:array<vec4f,4>, blades:array<mat4x4f,2>, editShift:vec4f, editEye:vec4f, editChart:vec4f, editProfile:array<vec4f,32>, editParts:vec4f, shoulder:vec4f, foldSize:vec4f, earRing:array<vec4f,45>, earDelta:array<vec4f,45>, bib:array<vec4f,680>, drift:array<vec4f,2>, paleEar:vec4f, points:array<vec4f,9>, broken:vec4u }
 @group(0) @binding(0) var<uniform> scene:Scene;
 @group(0) @binding(1) var furVectorTex:texture_2d<f32>;
@@ -910,11 +912,11 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  }
  if scene.points[8].y>0. && scene.broken.y==0u && !shaft && anyEar<0.5 {
    let onTail=max(select(0.,1.-bind.z,bind.x==18.),select(0.,bind.z,bind.y==18.));
-   coatColor=mix(coatColor,c*vec3f(0.99,0.98,0.95),dutch_white(scene.points[8].y,p)*(1.-onTail));
+   coatColor=mix(coatColor,c*WHITE_HAIR,dutch_white(scene.points[8].y,p)*(1.-onTail));
  }
  if scene.broken.y!=0u && !shaft && anyEar<0.5 {
    let onTail=max(select(0.,1.-bind.z,bind.x==18.),select(0.,bind.z,bind.y==18.));
-   coatColor=mix(c*vec3f(0.99,0.98,0.95),coatColor,broken_colour(scene.broken.x,p,onTail));
+   coatColor=mix(c*WHITE_HAIR,coatColor,broken_colour(scene.broken.x,p,onTail));
  }
  if scene.pattern.y!=0u {
  let h=hash_u32(scene.pattern.x);
@@ -925,12 +927,12 @@ fn bibSample(i:u32, f:vec2f)->vec4f {
  }
  if (scene.blaze.w==1. || scene.blaze.w==3.) && !shaft {
    let mask=local_mark(p,ocular);
-   coatColor=mix(coatColor,c*select(vec3f(0.99,0.98,0.95),vec3f(0.18,0.15,0.16),mask<0.),abs(mask));
+   coatColor=mix(coatColor,c*select(WHITE_HAIR,vec3f(0.18,0.15,0.16),mask<0.),abs(mask));
  }
  let onTail=max(select(0.,1.-bind.z,bind.x==18.),select(0.,bind.z,bind.y==18.));
  if scene.blaze.w>=2. && !shaft && anyEar<0.5 && onTail<0.5 {
    let mask=coat_layout(p);
-   coatColor=mix(coatColor,c*select(vec3f(0.99,0.98,0.95),vec3f(0.18,0.15,0.16),mask<0.),abs(mask));
+   coatColor=mix(coatColor,c*select(WHITE_HAIR,vec3f(0.18,0.15,0.16),mask<0.),abs(mask));
  }
  }
  var posed=position;

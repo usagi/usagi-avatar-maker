@@ -117,6 +117,8 @@ pub struct ExportModel {
     pub stance: Option<crate::humanoid::Stance>,
 }
 
+/// White hair in every marking: the same as the coat of a white rabbit, and as WHITE_HAIR in study.wgsl.
+const WHITE_HAIR: Vec3 = Vec3::new(1.1, 1.089, 1.067);
 /// Edge of the coat atlas and of the small-parts atlas, and the margin around a chart, in texels.
 const ATLAS: [u32; 2] = [2048, 1024];
 /// The eyes get a square of this edge in a corner of the small-parts atlas: the iris is read from close up.
@@ -1129,11 +1131,11 @@ impl Follicle {
             coat = mix(coat, c * Vec3::new(1., 0.93, 0.83), (0.10 + 0.24 * coat.dot(Vec3::new(0.299, 0.587, 0.114))) * state.points.mane * smoothstep(0.08, 0.50, crate::coat::mane_region(p)));
         }
         if state.points.dutch > 0. && state.broken.is_none() && self.ear < 0.5 && self.coated > 0. {
-            coat = mix(coat, c * Vec3::new(0.99, 0.98, 0.95), dutch_white(state.points.dutch, p, frame.toes[1]) * (1. - self.tail));
+            coat = mix(coat, c * WHITE_HAIR, dutch_white(state.points.dutch, p, frame.toes[1]) * (1. - self.tail));
         }
         if let Some(seed) = state.broken {
             if self.ear < 0.5 && self.coated > 0. {
-                coat = mix(c * Vec3::new(0.99, 0.98, 0.95), coat, broken_colour(seed, p, frame.axis, self.tail));
+                coat = mix(c * WHITE_HAIR, coat, broken_colour(seed, p, frame.axis, self.tail));
             }
         }
         if let Some(seed) = state.pattern {
@@ -1144,12 +1146,12 @@ impl Follicle {
         }
         if state.markings != [0.; 9] && self.coated > 0. {
             let mask = marking(state.markings, p, self.ear, self.along, frame.toes);
-            let tint = if mask < 0. { Vec3::new(0.18, 0.15, 0.16) } else { Vec3::new(0.99, 0.98, 0.95) };
+            let tint = if mask < 0. { Vec3::new(0.18, 0.15, 0.16) } else { WHITE_HAIR };
             coat = mix(coat, c * tint, mask.abs());
         }
         if state.layout != [0.; 20] && self.ear < 0.5 && self.coated > 0. && self.tail < 0.5 {
             let mask = layout_mask(&state.layout, p, frame.axis);
-            let tint = if mask < 0. { Vec3::new(0.18, 0.15, 0.16) } else { Vec3::new(0.99, 0.98, 0.95) };
+            let tint = if mask < 0. { Vec3::new(0.18, 0.15, 0.16) } else { WHITE_HAIR };
             coat = mix(coat, c * tint, mask.abs());
         }
         // The bare skin of the nose between and round the nostrils takes the colour of the pad too.
@@ -1893,6 +1895,13 @@ mod tests {
             assert_eq!(marking(m, Vec3::new(1.05,1.22,0.), 0., 0., toes), 1.);
             assert_eq!(marking(m, Vec3::new(0.,1.,0.), 0., 0., toes), 0.);
         }
+    }
+    #[test]
+    fn markings_are_as_white_as_a_white_rabbit() {
+        let white = crate::species::varieties().iter().find(|v| v.id == "ruby-eyed-white").unwrap();
+        let [r, g, b] = white.tones.back;
+        assert_eq!(WHITE_HAIR, Vec3::new(r, g, b));
+        assert!(include_str!("study.wgsl").contains(&format!("const WHITE_HAIR = vec3f({r},{g},{b});")));
     }
     #[test]
     fn wool_locks_follow_the_chart_and_leave_short_nap_alone() {
