@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 // Built-in pipeline. A translucent guard coat over the lilToon undercoat.
+// It takes the light of the world the way lilToon lights the undercoat, so the two match under any light.
 // Rest-space coordinates follow the skinned ribbons, including corrective frames.
 Shader "USAGI.NETWORK/UAM Fleece" {
  Properties { _MainTex ("Coat", 2D) = "white" {}
@@ -32,15 +33,23 @@ Shader "USAGI.NETWORK/UAM Fleece" {
   _ShadeMatch ("Shade Match", Range(0,1)) = 0 }
  SubShader {
   Tags { "Queue"="Transparent+20" "RenderType"="Transparent" "DisableBatching"="True" }
+  CGINCLUDE
+   // Share of the light a strand shows, from facing away from the key to facing it, set to the skin's own shade.
+   float strandShade(float ndl){
+    float hl=saturate(ndl*.5+.5), mask=smoothstep(.30,.92,hl);
+    return .147*lerp(.72,1,mask)+.76*saturate(ndl*.70+.30)*lerp(.55,1,mask);
+   }
+  ENDCG
   Pass {
    Tags { "LightMode"="ForwardBase" }
    ZWrite Off Cull Off Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
    CGPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   #pragma target 3.0
+   #pragma target 3.5
    #include "UnityCG.cginc"
    #include "Lighting.cginc"
+   #include "UAMLightVolumes.cginc"
    sampler2D _MainTex;
    float _Density;
    float _RootFade;
@@ -49,6 +58,29 @@ Shader "USAGI.NETWORK/UAM Fleece" {
    float _ShadeMatch;
    struct Input {float4 vertex:POSITION;float3 normal:NORMAL;float4 tangent:TANGENT;float2 uv:TEXCOORD0;float4 tuft:TEXCOORD1;};
    struct Output {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float4 tuft:TEXCOORD1;float3 light:TEXCOORD2;float3 glint:TEXCOORD3;float viewFade:TEXCOORD4;};
+   // The light of the world as lilToon reads it for the skin: one way and one colour for the whole body.
+   // A VRChat world may light avatars by VRC Light Volumes; its light probes can then hold another colour.
+   void worldLight(float3 p,float3 eye,out float3 key,out float3 ambient){
+    bool volumes=_UdonLightVolumeEnabled>0;
+    float3 base=float3(unity_SHAr.w,unity_SHAg.w,unity_SHAb.w), r=unity_SHAr.xyz, g=unity_SHAg.xyz, b=unity_SHAb.xyz;
+    if(volumes) LightVolumeSH(p,base,r,g,b);
+    float3 way=(r+g+b)/3;
+    #if defined(UNITY_COLORSPACE_GAMMA)
+     float sun=dot(_LightColor0.rgb,float3(.22,.707,.071));
+    #else
+     float sun=dot(_LightColor0.rgb,float3(.0396819152,.458021790,.00609653955));
+    #endif
+    key=normalize(float3(way.x,abs(way.y),way.z)+_WorldSpaceLightPos0.xyz*sun+float3(.001,.002,.001));
+    float3 at=volumes ? eye : key;
+    ambient=base+float3(dot(r,at),dot(g,at),dot(b,at));
+    if(!volumes){
+     float4 q=at.xyzz*at.yzzx;
+     ambient+=float3(dot(unity_SHBr,q),dot(unity_SHBg,q),dot(unity_SHBb,q))+unity_SHC.rgb*(at.x*at.x-at.y*at.y);
+    }
+    #if defined(UNITY_COLORSPACE_GAMMA)
+     ambient=LinearToGammaSpace(ambient);
+    #endif
+   }
    Output vert(Input v){
     Output o;
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -62,10 +94,11 @@ Shader "USAGI.NETWORK/UAM Fleece" {
     o.uv=v.uv;o.tuft=v.tuft;
     float ndv=abs(dot(n,eye));
     o.viewFade=1-_FaceFade*smoothstep(.28,.86,ndv);
-    float3 key=normalize(UnityWorldSpaceLightDir(p)+1e-6);
+    float3 key, ambient;
+    if(_ShadeMatch>1e-4) worldLight(p,eye,key,ambient);
+    else { key=normalize(UnityWorldSpaceLightDir(p)+1e-6); ambient=max(0,ShadeSH9(float4(n,1))); }
     float ndl=dot(n,key);
     float lit=saturate(ndl);
-    float3 ambient=max(0,ShadeSH9(float4(n,1)));
     // The baked coat includes occlusion. Scatter some key light through
     // the fleece even when probe data is absent in a batch render.
     float wrap=saturate(.55+.45*ndl);
@@ -75,11 +108,7 @@ Shader "USAGI.NETWORK/UAM Fleece" {
     legacyLight+=down*.25*(1-wrap)*_LightColor0.rgb;
     // Blend toward lilToon half-Lambert shading so backlit ribbons match the undercoat.
     float hl=saturate(ndl*.5+.5);
-    float shMask=smoothstep(.30,.92,hl);
-    float keyTerm=saturate(ndl*.70+.30);
-    float rim=1-ndv;
-    float3 matchLight=ambient*lerp(.72,1,shMask)
-     +(.76*keyTerm*lerp(.55,1,shMask)+.12*rim*(.35+.65*hl))*_LightColor0.rgb;
+    float3 matchLight=clamp(_LightColor0.rgb+ambient,.05,1)*(strandShade(ndl)+.12*(1-ndv)*(.35+.65*hl));
     o.light=lerp(legacyLight,matchLight,_ShadeMatch);
     float h=dot(t,normalize(eye+key+1e-6));
     o.glint=.065*lit*pow(saturate(1-h*h),12)*_LightColor0.rgb;
@@ -100,7 +129,7 @@ Shader "USAGI.NETWORK/UAM Fleece" {
   }
   Pass {
    Tags { "LightMode"="ForwardAdd" }
-   ZWrite Off Cull Off Blend SrcAlpha One, Zero One
+   ZWrite Off Cull Off Blend One One, Zero One BlendOp Max, Add
    CGPROGRAM
    #pragma vertex vertAdd
    #pragma fragment fragAdd
@@ -149,13 +178,13 @@ Shader "USAGI.NETWORK/UAM Fleece" {
     float coverage=pow(max(0,1-edge),_EdgePower)*rootFade*(1-smoothstep(.51,1,layer))*i.viewFade;
     float3 ldir=normalize(UnityWorldSpaceLightDir(i.wpos)+1e-6);
     float ndl=dot(normalize(i.wn),ldir);
-    float hl=saturate(ndl*.5+.5);
-    float keyTerm=saturate(ndl*.70+.30);
     UNITY_LIGHT_ATTENUATION(atten,i,i.wpos);
-    float3 addLight=.76*keyTerm*lerp(.55,1,smoothstep(.30,.92,hl))*atten*_LightColor0.rgb;
+    // Keep the brighter light, as lilToon does on the skin: a faint lamp then leaves both alone. The strands
+    // cover the lamplight already on the skin, so all but their thin edges give it back in full.
+    float3 addLight=min(_LightColor0.rgb*atten,1)*strandShade(ndl);
     float3 color=tex2Dlod(_MainTex,float4(i.uv,0,0)).rgb;
     float alpha=saturate(_Density*coverage*(.92+.08*detail))*_ShadeMatch;
-    return float4(color*addLight*(.96+.075*detail),alpha);
+    return float4(color*addLight*(.96+.075*detail)*saturate(alpha*10),0);
    }
    ENDCG
   }

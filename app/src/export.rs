@@ -1,3 +1,5 @@
+//! Comb the coat along a standing arm, in the shade of the breast.
+//! Keep the breast and the wall of the standing chest on the ribs when the arms come down.
 //! Rest with the lips closed as on screen, and raise a mane so little that the face keeps its size.
 //! Bake the Dutch pattern and a mane, whose long hair stays clear of the eye.
 //! Draw the guard hairs and tufts of a pet's coat into its colour, and keep the triangles of the ears short.
@@ -43,11 +45,17 @@ pub struct Part {
     pub skin: Vec<[(u16, f32); 4]>,
 }
 
+/// How far below the bones of a level arm its own skin reaches, in model units.
+const ARM_UNDERSIDE: f32 = 0.10;
+
 /// Skin weights for a point of the standing rabbit: every bone pulls by the inverse square of
 /// its squared distance, the four strongest are kept and the fifth's pull is taken off each, so
 /// that a bone enters and leaves the four with no weight. Keeping only the nearest two makes the
 /// weights jump wherever the second nearest changes (down the middle of the breast it is the
 /// left arm on one side and the right on the other), and the skin tears there when an arm moves.
+///
+/// The arms are held out level here, and the wall of the chest hangs below them. It lies on the ribs,
+/// so an arm's pull fades from the arm's underside down: a lowered arm would otherwise draw it in.
 fn spread(p: Vec3, bones: impl Iterator<Item = (usize, Vec3, Vec3, f32)>) -> [(u16, f32); 4] {
     let mut pulls = [(0u16, 0f32); 5];
     for (bone, base, tip, side) in bones {
@@ -55,7 +63,9 @@ fn spread(p: Vec3, bones: impl Iterator<Item = (usize, Vec3, Vec3, f32)>) -> [(u
         let len2 = axis.length_squared();
         if len2 < 1e-8 { continue; }
         let extra = if side != 0. {
-            let ref_z = base.z.abs().min(tip.z.abs()).min(0.16).max(0.06);
+            // The breast between the shoulders stays with the ribs out to the joint.
+            let reach = if matches!(bone, 9..=11 | 15..=17) { 0.24 } else { 0.16 };
+            let ref_z = base.z.abs().min(tip.z.abs()).min(reach).max(0.06);
             let inward = (1. - (p.z * side).max(0.) / ref_z).max(0.);
             0.75 * inward * inward
         } else {
@@ -63,7 +73,9 @@ fn spread(p: Vec3, bones: impl Iterator<Item = (usize, Vec3, Vec3, f32)>) -> [(u
         };
         let behind = (base.x - 0.04 - p.x).max(0.);
         let rump = if matches!(bone, 6 | 7 | 12 | 13) { 2.5 * behind * behind } else { 0. };
-        let d = p.distance_squared(base + axis * ((p - base).dot(axis) / len2).clamp(0., 1.)) + 0.002 + extra + rump;
+        let below = (base.y.min(tip.y) - ARM_UNDERSIDE - p.y).max(0.);
+        let ribs = if matches!(bone, 9..=11 | 15..=17) { 8. * below * below } else { 0. };
+        let d = p.distance_squared(base + axis * ((p - base).dot(axis) / len2).clamp(0., 1.)) + 0.002 + extra + rump + ribs;
         let pull = 1. / (d * d);
         if let Some(k) = pulls.iter().position(|q| pull > q.1) {
             pulls.copy_within(k..4, k + 1);
@@ -762,8 +774,10 @@ struct Follicle {
     /// Share of the bones of the forelegs and the hind feet, and that of the thighs and shins.
     leg: f32,
     thigh: f32,
-    /// Height in the pose of the export.
-    height: f32,
+    /// Share of the bones of the upper arm and the forearm.
+    arm: f32,
+    /// Place in the pose of the export.
+    at: Vec3,
 }
 
 /// The iris and pupil at a point of the corneal cap, as the maker's `eye_color`
@@ -975,13 +989,14 @@ impl Follicle {
             along: v.eye_uv_side[1],
             leg: share(&|bone| matches!(bone, 8..=11 | 14..=17 | 19..=36)),
             thigh: share(&|bone| matches!(bone, 6 | 7 | 12 | 13)),
-            height: v.p[1],
+            arm: share(&|bone| matches!(bone, 9 | 10 | 15 | 16)),
+            at: Vec3::from_array(v.p),
         }
     }
     fn blend(of: [&Self; 3], w: [f32; 3]) -> Self {
         let v = |f: fn(&Self) -> Vec3| f(of[0]) * w[0] + f(of[1]) * w[1] + f(of[2]) * w[2];
         let s = |f: fn(&Self) -> f32| f(of[0]) * w[0] + f(of[1]) * w[1] + f(of[2]) * w[2];
-        Self { tip_room: s(|f| f.tip_room), fringe: s(|f| f.fringe), shoulder: of[0].shoulder*w[0] + of[1].shoulder*w[1] + of[2].shoulder*w[2], p: v(|f| f.p), n: v(|f| f.n).normalize_or_zero(), c: v(|f| f.c), rest: v(|f| f.rest).normalize_or_zero(), groom: v(|f| f.groom), coated: s(|f| f.coated), tail: s(|f| f.tail), between: s(|f| f.between), shaft: s(|f| f.shaft), ear: s(|f| f.ear), rim: s(|f| f.rim), edge: s(|f| f.edge), lumen: s(|f| f.lumen), along: s(|f| f.along), leg: s(|f| f.leg), thigh: s(|f| f.thigh), height: s(|f| f.height) }
+        Self { tip_room: s(|f| f.tip_room), fringe: s(|f| f.fringe), shoulder: of[0].shoulder*w[0] + of[1].shoulder*w[1] + of[2].shoulder*w[2], p: v(|f| f.p), n: v(|f| f.n).normalize_or_zero(), c: v(|f| f.c), rest: v(|f| f.rest).normalize_or_zero(), groom: v(|f| f.groom), coated: s(|f| f.coated), tail: s(|f| f.tail), between: s(|f| f.between), shaft: s(|f| f.shaft), ear: s(|f| f.ear), rim: s(|f| f.rim), edge: s(|f| f.edge), lumen: s(|f| f.lumen), along: s(|f| f.along), leg: s(|f| f.leg), thigh: s(|f| f.thigh), arm: s(|f| f.arm), at: v(|f| f.at) }
     }
     /// Share of the summer coat here: the season, or the patches of a molt.
     fn summer(&self, state: &CoatState) -> f32 {
@@ -1161,24 +1176,33 @@ impl Follicle {
     /// of study.wgsl draws them (`scene.paleTips`, `scene.paleEar.y`). A streak is at least three
     /// texels wide, so it is drawn a little broader and longer here than on screen. There the cards
     /// break the pattern up as well; on a plain surface it is held back, or it reads as camouflage.
-    /// What faces forward below the head is combed down. The legs carry faint streaks alone: tufts
-    /// laid out for the trunk would ring a stretched arm and a bent knee. The thigh of a rabbit on
+    /// What faces forward below the head is combed down. Tufts laid out for the trunk would ring a
+    /// stretched arm and a bent knee: the legs of a rabbit on four feet carry faint streaks alone, and
+    /// those of a standing one, which hang beside the breast, fine locks along the leg in its shade. The thigh of a rabbit on
     /// four feet is part of its flank, that of a standing one is a leg.
     fn laid(&self, colour: Vec3, trunk: f32, texels_per_unit: f32, hair: Hair) -> Vec3 {
         if trunk <= 0. || hair.pale_tips.max(hair.tousle) <= 0. { return colour; }
         let front = smoothstep(0.45, 0.75, self.rest.x) * (1. - smoothstep(0.80, 0.95, self.p.x) * smoothstep(0.86, 0.96, self.p.y));
         // The hip and the shoulder follow the thigh and the arm but lie on the trunk.
-        let knee = hair.leg.map_or(0., |[knee, hip]| self.thigh * (1. - smoothstep(knee + 0.4 * (hip - knee), hip, self.height)));
+        let knee = hair.leg.map_or(0., |[knee, hip]| self.thigh * (1. - smoothstep(knee + 0.4 * (hip - knee), hip, self.at.y)));
+        // On the crouching rabbit, whose places the coat goes by, the forearm lies at the ground, where
+        // the pattern ends. An arm held out level is combed along its own length instead.
+        let arm = if hair.leg.is_some() { smoothstep(0.35, 0.90, self.arm) } else { 0. };
+        if arm > 0. {
+            let along = Vec3::new(self.at.x, 0.40 + self.at.z.abs(), self.at.y);
+            let level = Self::lay(along, colour, trunk, texels_per_unit, hair, true, 1.);
+            return if arm >= 1. { level } else { Self { arm: 0., ..*self }.laid(colour, trunk, texels_per_unit, hair).lerp(level, arm) };
+        }
         let leg = smoothstep(0.35, 0.90, self.leg * (1. - smoothstep(0.58, 0.80, self.p.y)) + knee);
         let down = leg.max(front);
-        let lay = |down| self.lay(colour, trunk, texels_per_unit, hair, down, leg);
+        let lay = |down| Self::lay(self.p, colour, trunk, texels_per_unit, hair, down, leg);
         if down <= 0. { return lay(false); }
         if down >= 1. { return lay(true); }
         lay(false).lerp(lay(true), down)
     }
-    /// `laid` along the trunk or straight down.
-    fn lay(&self, colour: Vec3, trunk: f32, texels_per_unit: f32, hair: Hair, down: bool, leg: f32) -> Vec3 {
-        let (p, mut colour) = (self.p, colour);
+    /// `laid` along the trunk or straight down, for the skin at `p`.
+    fn lay(p: Vec3, colour: Vec3, trunk: f32, texels_per_unit: f32, hair: Hair, down: bool, leg: f32) -> Vec3 {
+        let mut colour = colour;
         // White has no room to grow lighter: a full pattern would clip into patches.
         let trunk = trunk * (1. - 0.5 * smoothstep(0.70, 0.90, colour.min_element()));
         let z = p.z.abs();
@@ -1193,20 +1217,22 @@ impl Follicle {
             let body = smoothstep(0.10, 0.24, p.y) * (1. - 0.75 * smoothstep(0.70, 0.84, p.x) * smoothstep(0.92, 1.02, p.y));
             let streak = smoothstep(0.42, 0.80, noise(narrowed(1.))) - 0.33;
             let ground = noise(Vec3::new(across * 26., if down { p.y } else { p.x } * 7., z * 17.)) - 0.5;
-            let show = trunk * hair.pale_tips * body * (1. - 0.75 * leg);
+            let show = trunk * hair.pale_tips * body * (1. - if hair.leg.is_some() { 0.35 } else { 0.75 } * leg);
             colour *= 1. + show * (0.27 * streak + 0.14 * (1. - leg) * ground);
             colour *= Vec3::ONE + Vec3::new(0., 0.07, 0.18) * (show * streak).clamp(0., 1.);
         }
         if hair.tousle > 0. {
             let head = smoothstep(0.62, 0.78, p.x) * smoothstep(0.92, 1.04, p.y);
             let lid = smoothstep(1.1, 1.9, Vec2::new((p.x - 0.863) / 0.128, (p.y - 1.278) / 0.102).length()).max(1. - smoothstep(0.05, 0.09, z));
-            let tufts = if hair.leg.is_some() { 0.30 } else { 0.45 } * trunk * (1. - leg) * hair.tousle * (1. - hair.wool) * smoothstep(0.14, 0.30, p.y) * (1. - 0.45 * head)
+            let tufts = if hair.leg.is_some() { 0.30 } else { 0.45 } * trunk * (1. - if hair.leg.is_some() { 0.25 } else { 1. } * leg) * hair.tousle * (1. - hair.wool) * smoothstep(0.14, 0.30, p.y) * (1. - 0.45 * head)
                 * (1. - smoothstep(0.96, 1.10, p.x) * smoothstep(0.86, 0.96, p.y)) * lid;
             let run = if down { -p.y } else { -0.80 * p.x - 0.60 * p.y };
             let row = Vec3::new(across * 23., run * 5., depth * 19.);
             let hairs = noise(narrowed(0.8)) - 0.5;
             let phase = (run * (8.5 + 9. * head) + 2.6 * noise(row) + 0.9 * noise(row * 2.3) + 0.22 * hairs).rem_euclid(1.);
             let shingle = smoothstep(0., 0.74, phase) * (1. - smoothstep(0.80, 1., phase));
+            let lock = smoothstep(0.30, 0.70, noise(Vec3::new(across * 62., length * 7., depth * 62.)) + 0.25 * hairs);
+            let shingle = shingle + (0.8 * lock - shingle) * leg;
             colour *= 1. + tufts * (0.35 + 0.65 * noise(row * 0.7 + 7.)) * (0.60 * shingle - 0.24);
             colour *= Vec3::ONE + Vec3::new(0.03, 0.09, 0.18) * (tufts * shingle);
         }
@@ -1393,7 +1419,7 @@ impl ExportModel {
         let rig = Skeleton::new(m);
         let bones: Vec<(usize, Vec3, Vec3)> = rig.bones.iter().map(|b| (b.parent, b.base, b.tip)).collect();
         let wool = (m.trunk_wool / 0.32).clamp(0., 1.);
-        let mut stance = standing.then(|| crate::humanoid::stand(&bones, &crate::package::bone_names(), wool));
+        let mut stance = standing.then(|| crate::humanoid::stand(&bones, &crate::package::bone_names(), m.chest_width, wool));
         // Where the bones have gone before the skin is made: the standing rig, or the species' sitting/crouched pose.
         let placed: Option<Vec<glam::Mat4>> = stance.as_ref().map(|s| s.skin.clone()).or_else(|| Some(rig.crouch(m, m.crouch)));
         // Where the bones themselves stand, for the weights.
@@ -2043,6 +2069,59 @@ mod tests {
         for (exported, settled) in model.bones.iter().zip(&settled.bones) {
             assert!(exported.1.distance(settled.base) < 1e-5);
             assert!(exported.2.distance(settled.tip) < 1e-5);
+        }
+    }
+
+    #[test]
+    fn standing_arm_wears_the_coat_of_the_breast() {
+        let model = ExportModel::build_standing(&crate::species::shape("lop").unwrap(), 64_000);
+        let hair = Hair { pale_tips: model.morphology.pale_tips, tousle: model.morphology.tousle, wool: 0., leg: Some([0.4, 0.9]) };
+        let body = model.parts.iter().find(|p| p.name == "body").unwrap();
+        // Shade and depth of the pattern on an even grey coat.
+        let drawn = |on: &dyn Fn(&Follicle) -> bool| {
+            let shades: Vec<f32> = body.vertices.iter().map(Follicle::of).filter(|f| f.groom.length_squared() > 0. && on(f))
+                .map(|f| f.laid(Vec3::splat(0.5), 1., 1000., hair).element_sum() / 1.5).collect();
+            assert!(shades.len() > 200, "{} points", shades.len());
+            let mean = shades.iter().sum::<f32>() / shades.len() as f32;
+            (mean, (shades.iter().map(|s| (s - mean).powi(2)).sum::<f32>() / shades.len() as f32).sqrt())
+        };
+        let (breast, breast_depth) = drawn(&|f| f.arm == 0. && f.leg == 0. && f.at.x > 0.1 && (0.7..1.3).contains(&f.at.y));
+        let (arm, arm_depth) = drawn(&|f| f.arm > 0.95);
+        assert!((arm - breast).abs() < 0.03, "shade {arm:.3} on the arm, {breast:.3} on the breast");
+        assert!(arm_depth > 0.5 * breast_depth, "depth {arm_depth:.3} on the arm, {breast_depth:.3} on the breast");
+    }
+
+    #[test]
+    fn standing_chest_keeps_its_width_when_the_arms_come_down() {
+        for key in ["lop", "lion", "angora", "mountain", "wild"] {
+            let m = crate::species::shape(key).unwrap();
+            let model = ExportModel::build_standing(&m, 64_000);
+            let stance = model.stance.as_ref().unwrap();
+            let arm = stance.bones.iter().find(|b| b.0 == "UpperArm.R").unwrap();
+            let shoulder = arm.2;
+            let lowered = glam::Mat4::from_translation(shoulder) * glam::Mat4::from_rotation_x(80f32.to_radians()) * glam::Mat4::from_translation(-shoulder);
+            assert!(lowered.transform_point3(arm.3).y < shoulder.y - 0.05, "{key}: the arm hangs");
+            // The skin of the ribs just below the arm, outermost first.
+            let body = model.parts.iter().find(|p| p.name == "body").unwrap();
+            let mut wall: Vec<(f32, f32)> = body.vertices.iter().zip(&body.skin)
+                .filter(|(v, _)| v.p[2] > 0. && (0.14..0.22).contains(&(shoulder.y - v.p[1])) && (v.p[0] - shoulder.x).abs() < 0.15)
+                .map(|(v, skin)| {
+                    let p = Vec3::from_array(v.p);
+                    let w: f32 = skin.iter().filter(|s| matches!(s.0, 15..=17)).map(|s| s.1).sum();
+                    (p.z, p.lerp(lowered.transform_point3(p), w).z)
+                }).collect();
+            wall.sort_by(|a, b| b.0.total_cmp(&a.0));
+            wall.truncate(wall.len() / 5);
+            assert!(wall.len() >= 5, "{key}: {} points", wall.len());
+            let (rest, hung) = wall.iter().fold((0., 0.), |s, w| (s.0 + w.0, s.1 + w.1));
+            assert!(hung > rest * 0.78, "{key}: the chest keeps {:.2} of its width", hung / rest);
+            // Between the shoulders the breast that stays with the ribs reaches well out to each side.
+            let breast = body.vertices.iter().zip(&body.skin)
+                .filter(|(v, skin)| (v.p[1] - shoulder.y).abs() < 0.06 && v.p[0] > shoulder.x + 0.05 && v.p[2] < m.chest_width
+                    && skin.iter().filter(|s| matches!(s.0, 9..=11 | 15..=17)).map(|s| s.1).sum::<f32>() < 0.5)
+                .map(|(v, _)| v.p[2]).fold(0f32, f32::max);
+            assert!(shoulder.z > m.chest_width * 0.8, "{key}: the shoulder lies on the ribs");
+            assert!(breast > m.chest_width * 0.57, "{key}: the breast spans {:.2} of the chest", breast / m.chest_width);
         }
     }
 

@@ -248,6 +248,7 @@ pub(crate) fn bundle(model: &ExportModel, textures: &Textures, rabbit: &Rabbit,
     }
     if fleece {
         add("3b09ca2c6baa4cb4797a56de783ae993", "Assets/UAMFleece.shader", Some(include_bytes!("unity/UAMFleece.shader")));
+        add("7c1e4b5d92a84f36b0d3e8a6f2719c54", "Assets/UAMLightVolumes.cginc", Some(include_bytes!("unity/UAMLightVolumes.cginc")));
         add("028c61c9e47c46dc92736c57de54cfec", "Assets/Lagomorphs/Editor/UAMCoatBuilder.cs", Some(include_bytes!("unity/UAMCoatBuilder.cs")));
     }
     add(&guid(rabbit.identity, "folder"), &folder, None);
@@ -255,14 +256,15 @@ pub(crate) fn bundle(model: &ExportModel, textures: &Textures, rabbit: &Rabbit,
     let readme = if model.stance.is_some() {
         format!("{readme}\nHumanoidRig/Rabbit.prefab: in Play mode, toggle Sit in Animator Parameters to sit or stand. Keep Foot IK off for these clips. For other Humanoid motions replace the Animator Controller.\nHumanoidRig/VRChat.prefab: created automatically when VRChat Avatars SDK 3 is installed.\n")
     } else { readme };
-    let readme = if fleece { format!("{readme}\nUAM Fleece (Built-in): included for long coats in RabbitRig and HumanoidRig (within VRChat PC Good budget).\n") } else { readme };
+    let readme = if fleece { format!("{readme}\nUAM Fleece (Built-in): included for long coats in RabbitRig and HumanoidRig (within VRChat PC Good budget).\nUAMLightVolumes.cginc: VRC Light Volumes, MIT License, Copyright (c) 2025 RED_SIM. See the file for the full notice.\n") } else { readme };
     add(&guid(rabbit.identity, "avatar"), &format!("{folder}/UsagiAvatar.txt"), Some(readme.as_bytes()));
     let mut add_rig = |model: &ExportModel, textures: &Textures, identity: &str| {
         let rig_folder = format!("{folder}/{}", if model.stance.is_some() { "HumanoidRig" } else { "RabbitRig" });
         add(&guid(identity, "rig folder"), &rig_folder, None);
         if model.stance.is_some() {
             // Only a re-export requests a posture controller for a pre-existing rig.
-            add(&guid(identity, "seat"), &format!("{rig_folder}/UAMSeat.txt"), Some(b"8"));
+            // Raise when the standing rig or its VRChat settings change, so that a rabbit exported again is built again.
+            add(&guid(identity, "seat"), &format!("{rig_folder}/UAMSeat.txt"), Some(b"9"));
         }
         if fleece {
             // Increment when the generated ribbon mesh changes without a rig format change.
@@ -290,7 +292,7 @@ fn entry(tar: &mut Vec<u8>, name: &str, data: &[u8]) {
     header[124..136].copy_from_slice(format!("{:011o}\0", data.len()).as_bytes());
     // Unity can skip changed scripts when the extracted file keeps the same
     // modification time. Advance this UTC revision when bundled assets change.
-    const ASSET_REVISION: u64 = 1_798_201_800; // 2026-12-25 21:30 JST
+    const ASSET_REVISION: u64 = 1_798_290_000; // 2026-12-26 22:00 JST
     header[136..148].copy_from_slice(format!("{ASSET_REVISION:011o}\0").as_bytes());
     header[148..156].copy_from_slice(b"        ");
     header[156] = b'0';

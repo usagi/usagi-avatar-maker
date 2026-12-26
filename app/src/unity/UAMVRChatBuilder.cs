@@ -23,6 +23,7 @@ SOFTWARE.
 */
 // Optional VRChat Avatars SDK 3 adapter. Compiles cleanly as an empty file
 // in plain Unity projects where VRC_SDK_VRCSDK3 is not defined.
+// While sitting, the clip moves the whole body and the head, and tracking resumes on standing up.
 #if UNITY_EDITOR && VRC_SDK_VRCSDK3
 using System.Collections.Generic;
 using System.IO;
@@ -254,12 +255,13 @@ namespace UsagiNetwork.Lagomorphs
 
         static void SetTracking(VRCAnimatorTrackingControl tc, VRC_AnimatorTrackingControl.TrackingType allType, bool sitPose)
         {
-            tc.trackingHead = allType;
             tc.trackingLeftFingers = allType;
             tc.trackingRightFingers = allType;
             tc.trackingEyes = allType;
             tc.trackingMouth = allType;
             var limb = sitPose ? VRC_AnimatorTrackingControl.TrackingType.Animation : allType;
+            // A tracked head stays at standing height and would hold the body up.
+            tc.trackingHead = limb;
             tc.trackingHip = limb;
             tc.trackingLeftFoot = limb;
             tc.trackingRightFoot = limb;
