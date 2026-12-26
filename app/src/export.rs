@@ -1,3 +1,4 @@
+//! Rest with the lips closed as on screen, and raise a mane so little that the face keeps its size.
 //! Bake the Dutch pattern and a mane, whose long hair stays clear of the eye.
 //! Draw the guard hairs and tufts of a pet's coat into its colour, and keep the triangles of the ears short.
 //! Bake a named coat variety, solid or broken with white, with the same zones as the maker.
@@ -131,6 +132,11 @@ const EAR_EDGE: f32 = 0.07;
 /// read as a floating slab, so only sparse tips get additional reach.
 pub const FUR_CAP: f32 = 0.02;
 
+/// How much of its long hair a mane carries as shape. A mane is thin hair that hangs from the neck:
+/// raised in full like an Angora's wool, it would make the head itself look a third larger. The lock
+/// between the ears is not raised at all: a thin fringe on the forehead would turn into a cap.
+const MANE_LOFT: f32 = 0.3;
+
 /// Rounds of averaging the rise of the coat with its neighbours on the surface.
 const SPREAD: usize = 40;
 
@@ -208,7 +214,23 @@ fn importance(v: &Vertex) -> f32 {
 /// open and the closed pose are exact.
 const SHAPES: [&str; 3] = ["blink", "nostril", "lip"];
 
-fn shape_offsets(v: &Vertex) -> [Vec3; 3] {
+/// How far a point of the lips moves up from the modelled mouth, whose slit stands open, to the mouth
+/// at rest. Mirrors the vertex stage of study.wgsl at `scene.mouth` 0. The incisors draw back a little
+/// as well: a reduced mesh closes the lips less exactly than the maker's, and a tip would show.
+fn lips_at_rest(v: &Vertex, lip_detail: f32) -> Vec3 {
+    let [across, y, tag] = v.eye_uv_side;
+    if lip_detail <= 0. { return Vec3::ZERO; }
+    if tag == -4. || tag == -5. { return Vec3::X * (-0.022 * lip_detail); }
+    if tag < 3. { return Vec3::ZERO; }
+    let seam = 1.054 - 0.017 * (1. - (-(across.abs() / 0.046).powi(2)).exp());
+    let front = smoothstep(0.94, 1.12, v.chart[0]);
+    let lower = (1. - smoothstep(seam - 0.004, seam + 0.004, y)) * front;
+    let rim = (-((y - seam).abs() / 0.031).powi(2) - (across.abs() / 0.084).powi(4)).exp() * front * lip_detail;
+    Vec3::Y * rim * 0.0085 * (2. * lower - 1.)
+}
+
+/// `lip` also takes the lips back to the modelled slit (`lip_detail` as in `lips_at_rest`).
+fn shape_offsets(v: &Vertex, lip_detail: f32) -> [Vec3; 3] {
     let [ox, oy, tag] = v.eye_uv_side;
     let twitch = Vec3::from_array(v.twitch);
     if tag == 2.5 || tag == 2.6 { return [twitch, Vec3::ZERO, Vec3::ZERO]; }
@@ -218,7 +240,7 @@ fn shape_offsets(v: &Vertex) -> [Vec3; 3] {
     let opening = if tag >= 3. { 1.098 + 0.040 * nasal * (2. - nasal) } else { 1.11 };
     let ala = (-((root_y - opening).abs() / 0.027).powi(2)).exp();
     let flex = if shaft { Vec3::new(0.018, 0.038, 0.) * oy * oy } else { Vec3::ZERO };
-    [Vec3::ZERO, twitch * ala, twitch * (1. - ala) + flex]
+    [Vec3::ZERO, twitch * ala, twitch * (1. - ala) + flex - lips_at_rest(v, lip_detail)]
 }
 
 /// Unwrap the parts of one atlas together and split their vertices along the chart borders.
@@ -771,9 +793,15 @@ fn iris_colour(uv: Vec2, [value, gold]: [f32; 2], points: &Points) -> Vec3 {
 /// own bone, so where two masses meet on the posed skin that place and its normal jump, and a
 /// colour zone would end there in a hard, ragged line. Along such lines the sitting place and
 /// normal are spread: within `REACH` of a jump they become the smooth fill between the values
-/// at the edge of that band.
+/// at the edge of that band. The face belongs to the head alone (`model::generate_posed` binds it so)
+/// and has no such line, but the socket is steep and a mane begins beside it, which looks like one. It
+/// keeps its place and colour: spread, the pale ring would part from the lids set into it. Its hair is
+/// spread over a few triangles only, enough to ease the step between the ears' roots and the crown.
 fn settle_chart(part: &mut Part) {
     const REACH: f32 = 0.13;
+    const FACE: Vec2 = Vec2::new(0.70, 1.12);
+    const MUZZLE: f32 = 1.0;
+    const EASE: usize = 12;
     let v = &part.vertices;
     let mut links: Vec<Vec<u32>> = vec![Vec::new(); v.len()];
     let mut far = vec![f32::MAX; v.len()];
@@ -801,7 +829,8 @@ fn settle_chart(part: &mut Part) {
         if !changed { break; }
     }
     let band: Vec<usize> = (0..v.len()).filter(|&i| far[i] < REACH && !links[i].is_empty()).collect();
-    for _ in 0..200 {
+    let face: Vec<bool> = band.iter().map(|&i| v[i].chart[0] >= MUZZLE || (v[i].chart[0] >= FACE.x && v[i].chart[1] >= FACE.y)).collect();
+    for round in 0..200 {
         // The base colour and hair vector go with them: it is paler where the sitting skin
         // faces down, and trunk wool drops at mass boundaries.
         let next: Vec<(Vec3, Vec3, Vec3, Vec3)> = band.iter().map(|&i| {
@@ -812,7 +841,11 @@ fn settle_chart(part: &mut Part) {
             let k = links[i].len() as f32;
             (sum.0 / k, sum.1.normalize_or_zero(), sum.2 / k, sum.3 / k)
         }).collect();
-        for (&i, (p, n, c, g)) in band.iter().zip(next) {
+        for ((&i, &face), (p, n, c, g)) in band.iter().zip(&face).zip(next) {
+            if face {
+                if round < EASE { part.vertices[i].groom = g.to_array(); }
+                continue;
+            }
             part.vertices[i].chart = p.to_array();
             part.vertices[i].chart_n = n.to_array();
             part.vertices[i].c = c.to_array();
@@ -1211,6 +1244,10 @@ impl ExportModel {
     pub(crate) fn wool_fraction(&self) -> f32 {
         (self.morphology.trunk_wool / 0.32).clamp(0., 1.).max(self.morphology.mane_share())
     }
+    /// Share of the long hair that is a mane and not the wool of the whole trunk.
+    fn mane_alone(&self) -> f32 {
+        self.morphology.mane_share() * (1. - (self.morphology.trunk_wool / 0.32).clamp(0., 1.))
+    }
     /// The same at a point of the skin: a mane is long round the head only. As `long_hair` in study.wgsl.
     fn wool_at(&self, p: Vec3) -> f32 {
         (self.morphology.trunk_wool / 0.32).clamp(0., 1.).max(self.morphology.mane_share() * smoothstep(0.08, 0.50, crate::coat::mane_region(p)))
@@ -1249,6 +1286,10 @@ impl ExportModel {
                             // eye of a maned rabbit too, though the hair there is short.
                             let share = |wool| smoothstep(0., 0.65, wool);
                             f.fringe = (1. - share(wool) * (1. - lid)).min(1. - share(self.wool_at(f.p)) * (1. - clearance));
+                            // Drawn as a dense coat, the thin long hair of the forehead and the temples
+                            // would hide how small and short-haired the face of a maned rabbit is.
+                            let temple = smoothstep(1.08, 1.22, f.p.y) * smoothstep(0.48, 0.64, f.p.x);
+                            f.fringe *= 1. - 0.35 * self.mane_alone() * temple;
                         }
                         if let Some(map) = &pigment { f.shoulder = map[i]; }
                         f
@@ -1374,6 +1415,7 @@ impl ExportModel {
                 coat::groom_off_ground(v, &rig, m, false, lifted);
             }
             v.chart_n = v.n;
+            v.p = (Vec3::from_array(v.p) + lips_at_rest(v, m.lip_detail)).to_array();
             if let Some(placed) = &placed {
                 // Skin goes with the mass it was made from; everything set into the skin
                 // (eyes, whiskers, claws) goes with the bone it is bound to.
@@ -1491,7 +1533,7 @@ impl ExportModel {
             }
             let target = (budget as f32 * share) as usize;
             // Lids are judged open and closed, so the closed lid stays smooth.
-            let closed: Vec<Vec3> = welded.iter().zip(&positions).map(|(v, &p)| p + shape_offsets(v)[0]).collect();
+            let closed: Vec<Vec3> = welded.iter().zip(&positions).map(|(v, &p)| p + shape_offsets(v, m.lip_detail)[0]).collect();
             let kept = simplify::reduce_poses(&[&positions, &closed], &triangles, target, if name == "ears" { EAR_EDGE } else { f32::INFINITY }, |i| importance(&welded[i]));
             // Drop the vertices nothing refers to any more.
             let mut remap = vec![u32::MAX; welded.len()];
@@ -1539,7 +1581,7 @@ impl ExportModel {
         let rest = lay_out(&mut parts, |p| p.atlas == 1 && p.name != "eyes", ATLAS[1] - EYES, Vec2::new(EYES as f32, 0.), &mut small);
         let atlases = [Atlas { size: ATLAS[0], texels_per_unit: coat, frames }, Atlas { size: ATLAS[1], texels_per_unit: rest, frames: small }];
         for part in &mut parts {
-            let offsets: Vec<[Vec3; 3]> = part.vertices.iter().map(shape_offsets).collect();
+            let offsets: Vec<[Vec3; 3]> = part.vertices.iter().map(|v| shape_offsets(v, m.lip_detail)).collect();
             part.shapes = SHAPES.iter().enumerate().filter_map(|(k, &shape)| {
                 offsets.iter().any(|o| o[k].length_squared() > 1e-12).then(|| (shape, offsets.iter().map(|o| o[k].to_array()).collect()))
             }).collect();
@@ -1622,12 +1664,14 @@ impl ExportModel {
             (hips_base, *tail_base, has_tail)
         });
         let mut fixed = Vec::new();
+        let mane = self.mane_alone();
         for part in self.parts.iter().filter(|p| p.atlas == 0) {
             for v in &part.vertices {
                 let length = Follicle::of(v).length(state);
                 let p = Vec3::from_array(v.p);
                 points.push(p);
                 let raw = (length - self.fur_cap).max(0.);
+                let lay = Vec3::from_array(v.groom).normalize_or_zero();
                 let rise = if let Some((hips_base, tail_base, has_tail)) = upright_marks {
                     // An Angora is a ball of wool with a bare face and paws, upright too. The coat
                     // keeps its full round; `humanoid::stand` sets the arms where they clear it.
@@ -1637,11 +1681,12 @@ impl ExportModel {
                     } else {
                         1.0
                     };
-                    n * (raw * 1.1 * tail_clear)
+                    n.lerp(lay, mane) * (raw * 1.1 * tail_clear)
                 } else {
-                    Vec3::from_array(v.groom).normalize_or_zero() * raw
+                    lay * raw
                 };
-                rises.push(rise);
+                let forelock = smoothstep(1.26, 1.36, v.chart[1]) * smoothstep(0.55, 0.68, v.chart[0]);
+                rises.push(rise * (1. + (MANE_LOFT * (1. - forelock) - 1.) * mane));
                 fixed.push(length <= 0.5 * self.fur_cap);
             }
         }
@@ -2135,6 +2180,63 @@ mod tests {
             }
         }
         (exposed, uncovered, worst_pen)
+    }
+
+    #[test]
+    fn exported_lips_rest_closed_and_open_with_the_lip_shape() {
+        let m = crate::species::shape("dutch").unwrap();
+        let model = ExportModel::build_standing(&m, 64_000);
+        let body = model.parts.iter().find(|p| p.name == "body").unwrap();
+        let (_, lip) = body.shapes.iter().find(|s| s.0 == "lip").unwrap();
+        // Heights of the skin just above and just below the seam, on the outer face of the lips (1.10 on the chart; the walls of the slit lie behind it).
+        let gap = |open: f32, modelled: f32| {
+            let (mut above, mut below) = (Vec::new(), Vec::new());
+            for (v, d) in body.vertices.iter().zip(lip) {
+                let [across, y, tag] = v.eye_uv_side;
+                if tag < 3. || across.abs() > 0.05 || v.chart[0] < 1.09 { continue; }
+                let seam = 1.054 - 0.017 * (1. - (-(across.abs() / 0.046).powi(2)).exp());
+                let height = v.p[1] + open * d[1] - modelled * lips_at_rest(v, m.lip_detail).y;
+                if y > seam + 0.004 && y < seam + 0.012 { above.push(height); }
+                if y < seam - 0.004 && y > seam - 0.012 { below.push(height); }
+            }
+            assert!(above.len() > 3 && below.len() > 3, "{} {}", above.len(), below.len());
+            above.iter().sum::<f32>() / above.len() as f32 - below.iter().sum::<f32>() / below.len() as f32
+        };
+        // The maker moves each margin towards the other at rest: 0.0085 at most, about 0.007 here.
+        let (slit, rest, open) = (gap(0., 1.), gap(0., 0.), gap(1., 0.));
+        assert!(slit - rest > 0.012, "slit {slit} rest {rest}");
+        assert!(open >= slit, "slit {slit} open {open}");
+    }
+
+    #[test]
+    fn lids_match_the_skin_they_are_set_into() {
+        for key in ["lion", "dutch", "lop"] {
+            let only = crate::species::only(key).unwrap();
+            let model = ExportModel::build_standing(&crate::species::shape(key).unwrap(), 64_000);
+            let state = crate::species::coat(0, &only).unwrap();
+            let [body, lids] = ["body", "lids"].map(|n| model.parts.iter().find(|p| p.name == n).unwrap());
+            let (mut count, mut off) = (0, 0f32);
+            for v in lids.vertices.iter().filter(|v| v.eye_uv_side[0] >= 1. && Vec3::from_array(v.twitch).length() < 0.002) {
+                let p = Vec3::from_array(v.p);
+                let near = body.vertices.iter().min_by(|a, b| p.distance_squared(Vec3::from_array(a.p)).total_cmp(&p.distance_squared(Vec3::from_array(b.p)))).unwrap();
+                off += (Follicle::of(v).colour(&state, model.frame) - Follicle::of(near).colour(&state, model.frame)).abs().max_element();
+                count += 1;
+            }
+            assert!(count > 20, "{key}: {count}");
+            assert!(off / (count as f32) < 0.03, "{key}: the lids differ from the skin by {}", off / count as f32);
+        }
+    }
+
+    #[test]
+    fn a_mane_leaves_the_head_its_size() {
+        let mut lion = ExportModel::build_standing(&crate::species::shape("lion").unwrap(), 64_000);
+        // Half the width of the coated skin of the head, by the chart.
+        let half = |m: &ExportModel| m.parts.iter().find(|p| p.name == "body").unwrap().vertices.iter()
+            .filter(|v| v.chart[0] > 0.6 && v.chart[1] > 1.05).map(|v| v.p[2].abs()).fold(0f32, f32::max);
+        let bare = half(&lion);
+        lion.loft(&CoatState::default());
+        let coated = half(&lion);
+        assert!(coated > bare && coated < 1.15 * bare, "{bare} -> {coated}");
     }
 
     #[test]
