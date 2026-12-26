@@ -1,3 +1,4 @@
+//! While a finger turns the rabbit on a slow GPU, the standard coat draws fewer of its pile layers.
 //! Long fleece samples two moving torso anchors in gesture time, independent of frame rate.
 //! Fleece and colour donors travel with the full design through preview and export.
 //! A smooth lead-in and release frame large gestures without tracking each limb.
@@ -89,6 +90,8 @@ const DRIFT: u64 = 64 * 38 + 800 + (35 + 93 + 4 * model::BIB_SAMPLES as u64) * 1
 const PALE_EAR: u64 = DRIFT + 32;
 /// After it the points of a coat variety (`Scene.points`) and the seed and switch of a broken coat (`Scene.broken`).
 const BROKEN: u64 = PALE_EAR + 16 + 4 * export::Points::NUMBERS as u64;
+/// The standard fur mode with fewer pile layers, asked for by render-client.js.
+const TURNING: u32 = 31;
 /// Mutually exclusive whole-body actions on the live rig.
 #[wasm_bindgen]
 #[derive(Clone, Copy)]
@@ -1827,6 +1830,11 @@ impl View {
         action: BodyAction,
         action_time: f32,
     ) -> Result<bool, JsValue> {
+        // Each pile layer redraws the whole skin. Short coats look the same without them; long ones need two for their bulk.
+        let (mode, piles): (u32, &[u32]) = match mode {
+            TURNING => (18, if self.morph.long_hair() { &[36, 39] } else { &[] }),
+            _ => (mode, &[35, 36, 37, 38, 39, 40]),
+        };
         let legacy_coat = mode == 0 && self.morph.trunk_wool > 0.;
         if legacy_coat != self.geometry.legacy_coat {
             if let Some(patches) = &mut self.geometry.patches {
@@ -2147,7 +2155,7 @@ impl View {
                 18..=30 => {
                     pass.draw(0..self.geometry.body_end, 34..35);
                     if self.morph.winter_coat > 0. || self.morph.face_plush_mm > 0. || self.morph.long_hair() {
-                        pass.draw(0..self.geometry.skin_end, 35..41);
+                        for &i in piles { pass.draw(0..self.geometry.skin_end, i..i + 1); }
                     }
                 }
                 3 => pass.draw(0..self.geometry.body_end, 0..1),
@@ -2193,7 +2201,7 @@ impl View {
             // The opaque pass retains the short facial and ear tufts.
             if self.morph.long_hair() {
                 pass.set_vertex_buffer(0, self.geometry.vertices.slice(..));
-                pass.draw(0..self.geometry.skin_end, 38..41);
+                for &i in piles { if i >= 38 { pass.draw(0..self.geometry.skin_end, i..i + 1); } }
             }
             if let Some((cards,count,_)) = &self.geometry.cards {
                 pass.set_vertex_buffer(0,cards.slice(..));

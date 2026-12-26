@@ -20,7 +20,11 @@ export function stageExtent(){
 // Keep one replaceable pose and one replaceable full design behind work in
 // flight. The editor owns undo history. Captures, exports and partial geometry
 // operations first submit the design they depend on, in worker message order.
+// While the rabbit is being turned, a GPU that takes too long over the standard coat draws a lighter one.
+// Photos, films and exports always get the full coat.
 // `lost` hears once when the GPU device is gone. Nothing is drawn after that.
+// The standard coat, the same coat with fewer pile layers (TURNING in lib.rs), and the frame time in ms that calls for it.
+const STANDARD=18,TURNING=31,SLOW=80;
 export async function startRenderer(canvas,module,{fail,save,camera,spots=()=>null,prepareSkin,lost=fail}){
  if(!canvas.transferControlToOffscreen || !globalThis.Worker)return null;
  const worker=new Worker(new URL("./render-worker.js",import.meta.url),{type:"module"});
@@ -59,6 +63,10 @@ export async function startRenderer(canvas,module,{fail,save,camera,spots=()=>nu
    await call("prepare",[target],[target]);
  }catch(error){stop(error);throw error}
  let mouth,ears,last,next,busy=false,settling=false,ready=false,issue;
+ let turning=false;
+ const pace=[];
+ // The fastest of three frames, so that compiling a shader or a busy moment does not count.
+ const slow=()=>pace.length===3&&Math.min(...pace)>SLOW;
  // Keep only the latest absolute slider vector while the GPU is busy.
  const controls=([,width,rounded,shape])=>[...shape,width,rounded];
  let preview=null,shown=null,cover=null;
@@ -90,8 +98,11 @@ export async function startRenderer(canvas,module,{fail,save,camera,spots=()=>nu
    const transition=cover;
 
    busy=true;
+   const full=frame.args[7]===STANDARD,light=full&&turning&&slow(),began=performance.now();
+   if(light)frame={...frame,args:frame.args.with(7,TURNING)};
    call("frame",[frame,!!camera(),!!spots()]).then(result=>{
      busy=false;
+     if(full&&!light&&pace.push(performance.now()-began)>3)pace.shift();
      if(transition&&cover===transition){
        cover=null;
        const fade=transition.animate([{opacity:1},{opacity:0}],{duration:115,easing:"ease-out"});
@@ -189,6 +200,7 @@ export async function startRenderer(canvas,module,{fail,save,camera,spots=()=>nu
    },
    set_mouth(...args){mouth=args},
    set_ear_posture(...args){ears=args},
+   turning(on){turning=on},
    draw(...args){
      if(dead)return false;
      // Pose times are absolute, but the dewlap integrates elapsed seconds.

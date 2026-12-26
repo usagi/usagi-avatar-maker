@@ -3,6 +3,7 @@
 // One Unity archive per choice. Fleece applies to long coats in quadruped and humanoid rigs.
 // Edits in the export form also belong to the local draft. Shared previews
 // stay isolated until adoption. The Humanoid controller uses the fitted foot contacts.
+// A saved file names its type, or Chrome on Android adds .txt to its name.
 // An export draws only while its own `out` is current. Leaving the sheet or stopping replaces it.
 // Without a working 3D view the design can still be saved, shared and met. Only model files need the view.
 // Links and files share a reversible meeting. Ignore late reads after cancellation.
@@ -229,7 +230,7 @@ export function mountTransfer({ page, stage, sheet, tabs, identity, coat, export
         if (page.dataset.mode === "out") drawOut();
         return;
       }
-      out = { step: "done", kind, startGen, snapshot, saved: { url: URL.createObjectURL(new Blob([bytes])), file: fileStem(name) + (fleece ? "-fleece" : kind===2 && originalTones ? "-original" : "") + KINDS[kind].suffix, size: bytes.length } };
+      out = { step: "done", kind, startGen, snapshot, saved: { url: URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"})), file: fileStem(name) + (fleece ? "-fleece" : kind===2 && originalTones ? "-original" : "") + KINDS[kind].suffix, size: bytes.length } };
       if (page.dataset.mode === "out") drawOut();
       save();
     } catch (error) {

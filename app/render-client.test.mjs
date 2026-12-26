@@ -174,3 +174,50 @@ test("a late CPU result cannot replace a resident undo or a captured design",asy
  assert.ok(tasks[3].signal.aborted);
  assert.deepEqual(sent.slice(-2),["design_view","photo"]);
 });
+
+test("a slow GPU draws the light coat only while turning, and photos stay full",async t=>{
+ const prior=globalThis.Worker,now=performance.now;
+ let clock=0,cost=200;
+ performance.now=()=>clock;
+ t.after(()=>{performance.now=now;if(prior)globalThis.Worker=prior;else delete globalThis.Worker});
+ const sent=[];
+ globalThis.Worker=class {
+   postMessage({id,op,args}){
+     const reply=result=>this.onmessage({data:{id,result}});
+     if(op==="probe"||op==="prepare")queueMicrotask(()=>reply(true));
+     else sent.push({op,args,reply});
+   }
+ };
+ const view=await startRenderer({transferControlToOffscreen:()=>({})},null,{fail:assert.fail,camera:()=>null});
+ const frame=async(mode=18)=>{
+   view.draw(600,400,0,0,4,0,0,mode);
+   const {args,reply}=sent.shift();
+   clock+=cost;
+   reply({ready:true,settling:false});
+   await new Promise(resolve=>setImmediate(resolve));
+   return args[0].args[7];
+ };
+ view.turning(true);
+ for(let i=0;i<3;i++)assert.equal(await frame(),18);
+ cost=60;
+ for(let i=0;i<4;i++)assert.equal(await frame(),31);
+ assert.equal(await frame(6),6,"another chosen coat is left alone");
+ const photo=view.capture("thumbnail");
+ const {args,reply}=sent.shift();
+ assert.equal(args[0].args[7],6);
+ reply("saved");await photo;
+ view.draw(600,400,0,0,4,0,0,18);
+ const light=sent.shift();
+ assert.equal(light.args[0].args[7],31);
+ const still=view.capture("thumbnail");
+ const full=sent.shift();
+ assert.equal(full.args[0].args[7],18);
+ full.reply("saved");await still;
+ light.reply({ready:true,settling:false});
+ await new Promise(resolve=>setImmediate(resolve));
+ view.turning(false);
+ assert.equal(await frame(),18);
+ // One quick full frame is enough to stay with the full coat.
+ view.turning(true);
+ assert.equal(await frame(),18);
+});

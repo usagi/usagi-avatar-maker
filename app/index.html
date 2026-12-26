@@ -429,9 +429,15 @@ try{
    }else{
      yaw-=dx*0.009;pitch=Math.max(-1.4,Math.min(1.4,pitch+dy*0.009));
    }
+   for(const view of views)view?.turning?.(true);
    draw();
  };
- c.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+ c.onlostpointercapture=e=>{
+   if(drag?.id!==e.pointerId)return;
+   drag=null;
+   for(const view of views)view?.turning?.(false);
+   draw();
+ };
  c.onauxclick=e=>{if(e.button===1)e.preventDefault()};
  c.onwheel=e=>{e.preventDefault();distance=Math.max(1.15,Math.min(9,distance*Math.exp(e.deltaY*0.001)));draw()};
  }
